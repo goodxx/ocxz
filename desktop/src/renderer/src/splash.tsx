@@ -27,13 +27,13 @@ function Splash() {
         <img
           className={`${styles.logo} ${styles.logoLight}`}
           src={logoDarkUrl}
-          alt="Octop"
+          alt="小筑"
           height={72}
         />
         <img
           className={`${styles.logo} ${styles.logoDark}`}
           src={logoWhiteUrl}
-          alt="Octop"
+          alt="小筑"
           height={72}
         />
         <p className={styles.status}>
@@ -44,7 +44,7 @@ function Splash() {
           正在启动服务…
         </p>
       </div>
-      {version ? <p className={styles.version}>{version}</p> : null}
+      {version ? <p className={styles.version}>v0.0.0</p> : null}
     </main>
   );
 }

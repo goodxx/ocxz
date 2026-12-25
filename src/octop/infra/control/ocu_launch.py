@@ -40,7 +40,7 @@ SESSION_ENV_KEYS = (
 
 def _octop_home(environ: Mapping[str, str]) -> Path:
     home = environ.get("OCTOP_HOME")
-    return Path(home) if home else Path.home() / ".octop"
+    return Path(home) if home else Path.home() / ".ocxz"
 
 
 def _read_exports(path: Path) -> dict[str, str]:

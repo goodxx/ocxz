@@ -3,7 +3,7 @@ import { ChevronRight, Scale } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
-import Markdown from "../../../components/Markdown/LazyMarkdown";
+
 import type { DecisionNotice } from "../hooks/useChat";
 import type { AssistantTurnSplit } from "../utils/messageContent";
 import { countProcessStats } from "../utils/messageContent";
@@ -170,6 +170,44 @@ interface AssistantProcessSummaryProps {
   agentId?: string | null;
 }
 
+function commandText(raw: unknown): string {
+  try {
+    const args = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const value = args?.command ?? args?.cmd ?? args?.script;
+    if (Array.isArray(value) && value.every((v) => typeof v === "string"))
+      return value.join(" ");
+    return typeof value === "string" ? value.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function activity(name: string) {
+  if (/read_file|view_file/i.test(name)) return "读取文件";
+  if (/search|grep/i.test(name)) return "检索资料";
+  if (/write_file|edit_file|patch/i.test(name)) return "修改文件";
+  if (/write_todos/i.test(name)) return "更新任务进度";
+  if (/^(ls|list_directory|list_files)$/i.test(name)) return "查看目录";
+  if (/shell|terminal|exec_command|^execute$/i.test(name)) return "执行命令";
+  return name;
+}
+
+function phase(split: AssistantTurnSplit, index: number) {
+  const next = split.processSteps[index + 1];
+  const prev = split.processSteps[index - 1];
+  if (next?.kind === "tool" && next.message.toolData?.name) {
+    return "准备" + activity(next.message.toolData.name);
+  }
+  if (prev?.kind === "tool" && prev.message.toolData?.name) {
+    const tool = prev.message.toolData;
+    return (
+      (tool.errorCode ? "检查失败原因 · " : "分析结果 · ") +
+      activity(tool.name || "工具")
+    );
+  }
+  return index === 0 ? "分析请求" : "整理已有信息";
+}
+
 function resolveLiveProcessHint(
   split: AssistantTurnSplit,
   isStreaming: boolean,
@@ -184,16 +222,22 @@ function resolveLiveProcessHint(
       !step.message.toolData?.output,
   );
   if (runningTool && runningTool.kind === "tool") {
-    return t("chat.processRunningTools", {
-      defaultValue: "正在调用工具",
-    });
+    const tool = runningTool.message.toolData;
+    return (
+      t("chat.processRunningTools", {
+        defaultValue: "正在调用工具",
+      }) +
+      (tool ? " · " + activity(tool.name || tool.displayName || "工具") : "")
+    );
   }
 
   const thinkingLive = split.processSteps.some(
     (step) => step.kind === "thinking" && step.item.isStreaming,
   );
   if (thinkingLive) {
-    return t("chat.processThinkingLive", { defaultValue: "深度思考中" });
+    return split.processSteps.length === 1
+      ? "正在梳理任务要求"
+      : phase(split, split.processSteps.length - 1);
   }
 
   // Tool finished, next tokens not yet — keep the fold "alive" so it does
@@ -325,21 +369,30 @@ function AssistantProcessSummary({
       </button>
       {expanded && (
         <div className={styles.processSummaryBody}>
-          {split.processSteps.map((step, idx) =>
-            step.kind === "decision" ? (
+          {split.processSteps.map((step, idx) => {
+            const command =
+              step.kind === "tool"
+                ? commandText(step.message.toolData?.arguments)
+                : "";
+            return step.kind === "decision" ? (
               <DecisionToolRow key="decision" notice={step.notice} />
             ) : step.kind === "thinking" ? (
               <div
                 key={`${step.item.messageId}-thinking-${idx}`}
                 className={styles.processThinkingItem}
               >
-                <Markdown
-                  content={step.item.content}
-                  isStreaming={!!step.item.isStreaming && isStreaming}
-                />
+                {phase(split, idx)}
               </div>
             ) : (
               <div key={step.message.id} className={styles.processToolItem}>
+                {command && (
+                  <details className={styles.commandDetails}>
+                    <summary>查看命令</summary>
+                    <pre>
+                      <code>{command}</code>
+                    </pre>
+                  </details>
+                )}
                 {step.message.toolData && (
                   <ToolDetailsInline
                     toolData={step.message.toolData}
@@ -352,8 +405,8 @@ function AssistantProcessSummary({
                   />
                 )}
               </div>
-            ),
-          )}
+            );
+          })}
         </div>
       )}
     </div>

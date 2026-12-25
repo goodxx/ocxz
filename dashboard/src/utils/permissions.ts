@@ -116,6 +116,7 @@ export const NAV_PERMISSIONS = {
   channels: PERM.channels,
   connectors: PERM.connectors,
   "skill-packages": PERM.skillPackages,
+  lawyers: PERM.knowledgeBases,
   "knowledge-bases": PERM.knowledgeBasesPage,
   bridge: PERM.bridge,
   workbench: PERM.workbench,
@@ -310,6 +311,7 @@ export function pathPermissionKeys(pathname: string): PermissionKeys | null {
   ) {
     return PERM.skillPackages;
   }
+  if (pathname === "/lawyers") return PERM.knowledgeBases;
   if (
     pathname === "/knowledge-bases" ||
     pathname.startsWith("/knowledge-bases/")

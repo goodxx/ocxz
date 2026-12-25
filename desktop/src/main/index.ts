@@ -14,7 +14,7 @@ import {
   type NativeImage,
   type WebContents,
 } from "electron";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { constants as fsConstants, existsSync, promises as fs, readFileSync, statSync } from "node:fs";
 import { type as osType, release as osRelease } from "node:os";
 import { dirname, join } from "node:path";
@@ -25,7 +25,6 @@ import {
   type ClientSettings,
   type IssuedSession,
   type PlatformInfo,
-  type ShellUpdatePhase,
   type UpdateCheckResult,
 } from "../shared/ipc-contract";
 import { createGitHubStar, isStarDashboard } from "./github-star";
@@ -61,16 +60,6 @@ import {
 } from "./protocol/static-handler";
 import { isApiPath, sanitizeForwardHeaders, toBackendUrl } from "./protocol/stream-proxy";
 import { WsRelay } from "./protocol/ws-relay";
-import {
-  channelHeadTag,
-  manifestFromDownloadsResponse,
-  platformAssetKey,
-  selectRelease,
-  type DownloadManifest,
-  type SelectedRelease,
-} from "./update/update-coordinator";
-import { downloadToFile } from "./update/download";
-import { installUpdate, type InstallOutcome, type InstallerKind } from "./update/installer";
 import {
   dashboardDevOrigin,
   readDashboardDev,
@@ -113,9 +102,14 @@ import {
   windowBackground,
 } from "./windows/chrome";
 
-const UPDATE_ENDPOINT = "https://octop.cloud/api/downloads";
 // Packaged renderer origin. Local dev replaces this with the Vite origin before
 // the relay starts, and the relay accepts upgrades only from that origin (§5.2).
+app.setName("小筑");
+if (process.platform === "win32") {
+  app.on("browser-window-created", (_event, win) => {
+    win.setIcon(join(resourcesRoot(), "icon.ico"));
+  });
+}
 const WINDOW_ORIGIN = "octop://app";
 const PRELOAD_PATH = join(__dirname, "../preload/index.js");
 const SPLASH_PATH = join(__dirname, "../renderer/splash.html");
@@ -135,8 +129,6 @@ let deviceSession: DeviceSessionClient | null = null;
 let appVersion = "";
 // §6.3 step 1: once an install is under way the proxy answers 503 so no new API
 // request is admitted while Python shuts down.
-let apiAdmissionClosed = false;
-let updateInFlight = false;
 let quitting = false;
 // Default matches ClientSettingsStore. Boot and the settings IPC keep it current.
 let closeBehavior: "quit" | "tray" = "tray";
@@ -321,7 +313,7 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
     !process.env.OCTOP_DASHBOARD_DIR &&
     !process.env.OCTOP_PORTABLE_DIR;
   allowLocalStar = (url) => {
-    if (!builtinOnly || apiAdmissionClosed) return false;
+    if (!builtinOnly) return false;
     const theme = resolveTheme();
     return (
       theme.ok &&
@@ -336,7 +328,6 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
     const pathname = url.pathname;
 
     if (isApiPath(pathname)) {
-      if (apiAdmissionClosed) return new Response("update in progress", { status: 503 });
       const target = toBackendUrl(backendPort, pathname, url.search);
       const headers = sanitizeForwardHeaders(request.headers);
       headers["x-octop-proxy"] = "1";
@@ -391,174 +382,9 @@ function registerProtocol(staticRootDir: string, octopHome: string): void {
   });
 }
 
-async function fetchUpdateManifest(): Promise<{ manifest: DownloadManifest; stableOnly: boolean }> {
-  const settings = settingsStore.load();
-  const res = await net.fetch(UPDATE_ENDPOINT, { cache: "no-store" });
-  if (!res.ok) throw new Error(`downloads endpoint returned ${res.status}`);
-  return {
-    manifest: manifestFromDownloadsResponse(await res.json()),
-    stableOnly: settings.stableOnly,
-  };
-}
-
-async function resolveSelectedRelease(): Promise<SelectedRelease | null> {
-  const { manifest, stableOnly } = await fetchUpdateManifest();
-  return selectRelease(
-    manifest,
-    appVersion,
-    platformAssetKey(process.platform, process.arch),
-    stableOnly,
-  );
-}
-
-function errorMessageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 /** A JWT the shell will forward: non-empty, bounded, nothing else assumed. */
 function isUsableAccessToken(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 4096;
-}
-
-async function showShellMessage(
-  win: BrowserWindow | null,
-  message: string,
-  detail: string,
-): Promise<void> {
-  const options = { type: "info" as const, buttons: ["好"], message, detail, noLink: true };
-  if (win) await dialog.showMessageBox(win, options);
-  else await dialog.showMessageBox(options);
-}
-
-async function showShellError(
-  win: BrowserWindow | null,
-  message: string,
-  detail: string,
-): Promise<void> {
-  const options = {
-    type: "error" as const,
-    buttons: ["好"],
-    message,
-    detail,
-    noLink: true,
-  };
-  if (win) await dialog.showMessageBox(win, options);
-  else await dialog.showMessageBox(options);
-}
-
-/** Temp staging area for installers — never inside OCTOP_HOME (user data). */
-function updateDownloadDir(): string {
-  return join(app.getPath("temp"), "octop-update");
-}
-
-function sendUpdateProgress(
-  win: BrowserWindow | null,
-  phase: ShellUpdatePhase,
-  percent: number | null,
-): void {
-  if (!win || win.isDestroyed()) return;
-  const bounded =
-    percent == null || !Number.isFinite(percent)
-      ? null
-      : Math.max(0, Math.min(100, Math.round(percent)));
-  win.webContents.send(IPC_CHANNELS.updateProgress, { phase, percent: bounded });
-}
-
-async function handOffToInstaller(kind: InstallerKind, path: string): Promise<void> {
-  if (kind === "appimage") await fs.chmod(path, 0o755);
-  if (process.platform === "win32" && (kind === "exe" || kind === "msi")) {
-    // NSIS/MSI must replace the running shell: start the installer detached and
-    // let this process exit right after (§6.3 step 3).
-    spawn(path, [], { detached: true, stdio: "ignore" }).unref();
-    return;
-  }
-  const failure = await shell.openPath(path);
-  if (failure) throw new Error(failure);
-}
-
-/** Upgrade wait. Same window as OCTOP_UPDATE_GRACE_SECONDS in installer.nsh. */
-const UPDATE_STOP_GRACE_MS = 5 * 60 * 1000;
-
-/** Stop Python cleanly and restart it when the installer never took over. */
-async function restartBackend(win: BrowserWindow | null): Promise<void> {
-  apiAdmissionClosed = false;
-  const ready = await startBackend();
-  if (ready) win?.webContents.reload();
-}
-
-async function runShellUpdate(
-  win: BrowserWindow | null,
-  selected: SelectedRelease,
-): Promise<InstallOutcome> {
-  updateInFlight = true;
-  sendUpdateProgress(win, "downloading", 0);
-  try {
-    const dir = updateDownloadDir();
-    // Start from an empty staging dir so an aborted earlier attempt cannot be
-    // mistaken for (or re-used as) this download.
-    await fs.rm(dir, { recursive: true, force: true });
-    await fs.mkdir(dir, { recursive: true });
-    let lastDownloadPercent = 0;
-    const outcome = await installUpdate(selected, {
-      download: async (plan) => {
-        const dest = join(dir, plan.filename);
-        await downloadToFile(plan.url, dest, net.fetch, {
-          onProgress: (received, total) => {
-            if (total <= 0) return;
-            win?.setProgressBar(received / total);
-            const percent = Math.round((received / total) * 100);
-            if (percent === lastDownloadPercent) return;
-            lastDownloadPercent = percent;
-            sendUpdateProgress(win, "downloading", percent);
-          },
-        });
-        return dest;
-      },
-      // §6.1 assets carry no digest; the URL is already pinned to https on
-      // download.octop.cloud by isValidAssetUrl() before it reaches this point.
-      verify: async () => true,
-      stopSidecar: async () => {
-        // §6.3 step 1 — refuse new API admissions, then ask Python to exit.
-        // Quit keeps the short default grace. An upgrade waits the same
-        // OCTOP_UPDATE_GRACE_SECONDS the Windows installer waits for this
-        // process, so a busy sidecar can still exit 0. The settings page
-        // advances by elapsed time; Windows pulses the taskbar.
-        apiAdmissionClosed = true;
-        wsRelay?.closeConnections();
-        if (!supervisor) return { clean: true, exitCode: null };
-        win?.setProgressBar(process.platform === "win32" ? 2 : 1);
-        sendUpdateProgress(win, "stopping", 0);
-        const started = Date.now();
-        let lastPercent = 0;
-        const ticker = setInterval(() => {
-          const elapsed = Date.now() - started;
-          const percent = Math.min(99, Math.round((elapsed / UPDATE_STOP_GRACE_MS) * 100));
-          if (percent === lastPercent) return;
-          lastPercent = percent;
-          sendUpdateProgress(win, "stopping", percent);
-        }, 250);
-        try {
-          return await supervisor.stop(UPDATE_STOP_GRACE_MS);
-        } finally {
-          clearInterval(ticker);
-        }
-      },
-      handOff: (kind, installerPath) => {
-        sendUpdateProgress(win, "installing", 100);
-        return handOffToInstaller(kind, installerPath);
-      },
-      onHandOffFailure: async () => {
-        await restartBackend(win);
-      },
-    });
-    if (!outcome.ok && outcome.reason === "unclean-exit") {
-      await restartBackend(win);
-    }
-    return outcome;
-  } finally {
-    win?.setProgressBar(-1);
-    updateInFlight = false;
-  }
 }
 
 function starDocument(event: IpcMainInvokeEvent) {
@@ -634,59 +460,12 @@ function registerIpcHandlers(): void {
     event.returnValue = wsRelay?.endpoint ?? null;
   });
 
-  ipcMain.handle(IPC_CHANNELS.checkForUpdates, async (): Promise<UpdateCheckResult> => {
-    try {
-      const { manifest, stableOnly } = await fetchUpdateManifest();
-      const platform = platformAssetKey(process.platform, process.arch);
-      // Channel head is what the page shows, even when it is not an upgrade.
-      // The installable selection still has to be newer and carry a local asset.
-      const listed = channelHeadTag(manifest, stableOnly);
-      const selected = selectRelease(manifest, appVersion, platform, stableOnly);
-      if (!selected) {
-        return { status: "up-to-date", currentVersion: appVersion, latestVersion: listed, error: null };
-      }
-      return {
-        status: "update-available",
-        currentVersion: appVersion,
-        latestVersion: selected.tag,
-        error: null,
-      };
-    } catch (err) {
-      return {
-        status: "error",
-        currentVersion: appVersion,
-        latestVersion: null,
-        error: errorMessageOf(err),
-      };
-    }
-  });
-
-  ipcMain.handle(IPC_CHANNELS.installUpdate, async (event) => {
-    // The page already confirmed. Ignore every argument and re-select the
-    // release here, so the renderer cannot name a package URL (§6.2).
-    if (updateInFlight) return;
-    const win = BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getAllWindows()[0] ?? null;
-
-    let selected: SelectedRelease | null;
-    try {
-      selected = await resolveSelectedRelease();
-    } catch (err) {
-      await showShellError(win, "检查更新失败", errorMessageOf(err));
-      return;
-    }
-    if (!selected) {
-      await showShellMessage(win, "已是最新版本", `当前版本 ${appVersion}。`);
-      return;
-    }
-
-    const outcome = await runShellUpdate(win, selected);
-    if (!outcome.ok) {
-      sendUpdateProgress(win, "error", null);
-      await showShellError(win, "升级失败", outcome.message);
-      return;
-    }
-    // §6.3 step 3: the installer owns the rest — hand it our exit.
-    app.quit();
+  // Local builds never fetch release manifests or hand off to an installer.
+  ipcMain.handle(IPC_CHANNELS.checkForUpdates, (): UpdateCheckResult => ({
+    status: "up-to-date", currentVersion: appVersion, latestVersion: null, error: null,
+  }));
+  ipcMain.handle(IPC_CHANNELS.installUpdate, () => {
+    throw new Error("小筑内部测试版未开放在线升级");
   });
 
   ipcMain.handle(IPC_CHANNELS.sessionRegister, (_event, accessToken: unknown): Promise<boolean> => {
@@ -892,7 +671,7 @@ function revealAppWindow(): void {
   if (dashboardOrigin) openDashboardWindow(dashboardOrigin);
 }
 
-function showAboutDialog(version: string): void {
+function showAboutDialog(_version: string): void {
   const locale = app.getLocale();
   const stamp = resolveGitStamp(readGitStamp, {
     commit: process.env.OCTOP_GIT_COMMIT,
@@ -900,10 +679,10 @@ function showAboutDialog(version: string): void {
   });
   void dialog.showMessageBox({
     type: "info",
-    title: locale.toLowerCase().startsWith("zh") ? "关于 Octop" : "About Octop",
-    message: "Octop",
+    title: locale.toLowerCase().startsWith("zh") ? "关于 小筑" : "About 小筑",
+    message: "小筑",
     detail: formatAboutDetail({
-      version,
+      version: "0.0.0",
       setup: windowsInstallScope(process.execPath),
       commit: stamp.commit,
       date: stamp.date,
@@ -1028,7 +807,7 @@ async function installSystemTray(): Promise<void> {
   // The Linux panel wants a small PNG; a full app icon is dropped or drawn huge.
   trayIcon = process.platform === "linux" ? icon.resize({ width: 24, height: 24 }) : icon;
   const created = new Tray(trayIcon);
-  created.setToolTip("Octop");
+  created.setToolTip("小筑");
   const labels = trayMenuLabels(app.getLocale());
   const menu = Menu.buildFromTemplate([
     { label: labels.show, click: () => revealAppWindow() },
@@ -1121,7 +900,7 @@ async function boot(): Promise<void> {
   desktopLog().info(`desktop ${appVersion} home=${octopHome}`);
   await installSystemTray();
   // The backend marks computer use turns under <home>/run; show the takeover overlay.
-  startComputerUseOverlay(octopHome, "Octop");
+  startComputerUseOverlay(octopHome, "小筑");
 
   // Local dev escape hatch: point at an already-extracted runtime (e.g. the one
   // `pnpm dev:runtime` writes to .dev-runtime) and skip bundling/extraction.
@@ -1205,7 +984,7 @@ async function boot(): Promise<void> {
   }
   deviceSession = new DeviceSessionClient({
     store: credentialStore,
-    baseUrl: () => (apiAdmissionClosed || !backendPort ? null : `http://127.0.0.1:${backendPort}`),
+    baseUrl: () => (!backendPort ? null : `http://127.0.0.1:${backendPort}`),
     label: `${process.platform}-${process.arch}`,
   });
 
@@ -1218,13 +997,13 @@ async function boot(): Promise<void> {
   const dashboardDev = app.isPackaged ? null : readDashboardDev(process.env);
   const windowOrigin = dashboardDev ? dashboardDevOrigin(dashboardDev.port) : WINDOW_ORIGIN;
   wsRelay = new WsRelay({
-    backendPort: () => (apiAdmissionClosed || !backendPort ? 0 : backendPort),
+    backendPort: () => (!backendPort ? 0 : backendPort),
     allowedOrigin: windowOrigin,
   });
   try {
     await wsRelay.start();
   } catch (err) {
-    desktopLog().warn(`[desktop] websocket relay unavailable: ${errorMessageOf(err)}`);
+    desktopLog().warn(`[desktop] websocket relay unavailable: ${String(err)}`);
     wsRelay = null;
   }
 
@@ -1265,7 +1044,7 @@ async function boot(): Promise<void> {
 }
 
 app.whenReady().then(boot).catch((err) => {
-  desktopLog().error(`octop-desktop boot failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+  desktopLog().error(`ocxz-desktop boot failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
   app.quit();
 });
 
@@ -1299,7 +1078,7 @@ app.on("before-quit", (event) => {
   })()
     .catch((err) =>
       desktopLog().error(
-        `octop-desktop quit failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+        `ocxz-desktop quit failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
       ),
     )
     .finally(() => app.quit());
@@ -1340,7 +1119,7 @@ async function shutdownFromSignal(signal: NodeJS.Signals): Promise<void> {
     await supervisor?.stop();
   } catch (err) {
     desktopLog().error(
-      `octop-desktop shutdown failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+      `ocxz-desktop shutdown failed: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
     );
   } finally {
     // `app.exit` skips `before-quit`/`will-quit`, so nothing can keep the

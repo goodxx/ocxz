@@ -16,7 +16,7 @@
 
 services:
   octop-a:
-    image: ghcr.io/tencentcloud/octop:latest
+    image: ghcr.io/goodxx/ocxz:latest
     restart: unless-stopped
     ulimits:
       nofile:
@@ -47,7 +47,7 @@ services:
       - OCTOP_DATABASE_URL=${OCTOP_DATABASE_URL:-}
 
   octop-b:
-    image: ghcr.io/tencentcloud/octop:latest
+    image: ghcr.io/goodxx/ocxz:latest
     restart: unless-stopped
     ulimits:
       nofile:

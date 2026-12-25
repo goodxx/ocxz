@@ -84,37 +84,6 @@ class ProviderTestBody(BaseModel):
     model_id: str = Field(min_length=1)
 
 
-class DatabaseSetupBody(BaseModel):
-    driver: str = Field(description="sqlite | postgresql")
-    sqlite_path: str | None = None
-    host: str | None = None
-    port: int = 5432
-    database: str | None = None
-    user: str | None = None
-    password: str | None = None
-    url: str | None = None
-    adopt_existing: bool = Field(
-        default=False,
-        description="PostgreSQL only: bind a database that already has users and keep those accounts.",
-    )
-
-    def as_payload(self) -> dict[str, Any]:
-        out: dict[str, Any] = {"driver": self.driver.strip().lower()}
-        if self.sqlite_path is not None:
-            out["sqlite_path"] = self.sqlite_path
-        if self.host is not None:
-            out["host"] = self.host
-        out["port"] = self.port
-        if self.database is not None:
-            out["database"] = self.database
-        if self.user is not None:
-            out["user"] = self.user
-        if self.password is not None:
-            out["password"] = self.password
-        if self.url is not None:
-            out["url"] = self.url
-        return out
-
 
 def _setup_password_required(server: Any) -> bool:
     cfg = server.services.config if server.services else getattr(server, "config", None)
@@ -316,9 +285,6 @@ async def status(server: Any = Depends(get_server)) -> dict[str, Any]:
     password_required = _setup_password_required(server)
     um = server.user_manager
     setup_required = um is None or um.count() == 0
-    database_driver = None
-    if server.database_bound and server.services is not None:
-        database_driver = server.services.config.database.driver
     local_account = (
         desktop_shell_enabled() and um is not None and um.get(LOCAL_DESKTOP_USERNAME) is not None
     )
@@ -332,77 +298,6 @@ async def status(server: Any = Depends(get_server)) -> dict[str, Any]:
             and _wizard.read_password(server.paths.root, legacy_home=Path.home()) is not None
         ),
         "wizard_password_path": wizard_path if show_wizard_password else None,
-        "database_driver": database_driver,
-        "database_bound": server.database_bound,
-    }
-
-
-@router.post("/setup/test-database", summary="Probe control-plane database connectivity")
-async def test_database(
-    body: DatabaseSetupBody,
-    server: Any = Depends(get_server),
-    authorization: str | None = Header(default=None),
-) -> dict[str, Any]:
-    """Validate DSN/settings with a short-lived pool (does not replace the process pool).
-
-    Binding a database decides where the control plane lives, so the probe uses
-    the same wizard session as creating the initial admin.
-    """
-    _enforce_wizard_open(server)
-    _require_wizard_token(authorization, server)
-    from octop.infra.db.probe import probe_database
-    from octop.infra.db.rebind import database_config_from_payload
-
-    try:
-        db_cfg = database_config_from_payload(body.as_payload())
-    except ValueError as exc:
-        raise OctopError(ErrorCode.SLASH_BAD_ARGS, str(exc)) from exc
-    user_count = probe_database(db_cfg, server.paths)
-    return {"ok": True, "driver": db_cfg.driver, "user_count": user_count}
-
-
-@router.post("/setup/database", summary="Persist control-plane database and bind")
-async def apply_database(
-    body: DatabaseSetupBody,
-    server: Any = Depends(get_server),
-    authorization: str | None = Header(default=None),
-) -> dict[str, Any]:
-    """Write ``config.json`` database section, open the pool, migrate, and boot runtime.
-
-    First-run path binds once (no prior pool). If already bound with zero users
-    (e.g. changing engine mid-wizard), swaps via rebind. PostgreSQL may adopt a
-    database that already has users when ``adopt_existing`` is set; SQLite still
-    requires an empty file. The caller must already hold a wizard session.
-    """
-    _enforce_wizard_open(server)
-    _require_wizard_token(authorization, server)
-    from octop.infra.db.probe import probe_database
-    from octop.infra.db.rebind import (
-        assert_control_plane_database_empty,
-        database_config_from_payload,
-        persist_database_config,
-        rebind_control_plane,
-    )
-
-    try:
-        db_cfg = database_config_from_payload(body.as_payload())
-    except ValueError as exc:
-        raise OctopError(ErrorCode.SLASH_BAD_ARGS, str(exc)) from exc
-    probe_database(db_cfg, server.paths)
-    adopt = bool(body.adopt_existing) and db_cfg.is_postgresql
-    if not adopt:
-        assert_control_plane_database_empty(db_cfg, server.paths)
-    persist_database_config(server.paths.config, db_cfg)
-    if server.database_bound:
-        rebind_control_plane(server, adopt_existing=adopt)
-    else:
-        await server.bind_control_plane()
-    assert server.services is not None
-    assert server.user_manager is not None
-    return {
-        "ok": True,
-        "driver": server.services.config.database.driver,
-        "adopted": server.user_manager.count() != 0,
     }
 
 

@@ -4,7 +4,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -118,30 +117,25 @@ describe("minimal expert conversation pagination", () => {
     );
   });
 
-  it("reloads expert sessions from the refresh button", async () => {
+  it("shows only project and recent sections without old controls", async () => {
     renderNav();
     await screen.findByText("shared 会话 10");
-    const callsBefore = list.mock.calls.length;
-    fireEvent.click(screen.getByRole("button", { name: "刷新会话" }));
-    await waitFor(() => {
-      expect(list.mock.calls.length).toBeGreaterThan(callsBefore);
-    });
+    expect(screen.getByText("最近对话")).toBeTruthy();
+    expect(screen.getByText("项目")).toBeTruthy();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "刷新会话" })).toBeNull();
+    expect(screen.queryByText("共享专家")).toBeNull();
   });
-
   it("loads older sessions per expert and keeps them when the live page is shorter", async () => {
     const { onSelect, rerender } = renderNav();
     await screen.findByText("shared 会话 10");
     expect(screen.queryByText("shared 会话 11")).toBeNull();
 
-    const shared = screen.getByText("共享专家").closest("section")!;
-    const other = screen.getByText("其他专家").closest("section")!;
-    expect(within(other).queryByText("展开更多")).toBeNull();
+    fireEvent.click(screen.getByText("展开更多"));
+    await screen.findByText("shared 会话 20");
+    expect(screen.queryByText("other 会话 11")).toBeNull();
 
-    fireEvent.click(within(shared).getByText("展开更多"));
-    await within(shared).findByText("shared 会话 20");
-    expect(within(other).queryByText("other 会话 11")).toBeNull();
-
-    fireEvent.click(within(shared).getByText("shared 会话 11"));
+    fireEvent.click(screen.getByText("shared 会话 11"));
     expect(onSelect).toHaveBeenCalledWith("shared-11", "shared");
 
     rerender(
@@ -161,39 +155,36 @@ describe("minimal expert conversation pagination", () => {
         />
       </MemoryRouter>,
     );
-    const sharedAfter = screen.getByText("共享专家").closest("section")!;
-    expect(within(sharedAfter).getByText("shared 会话 11")).toBeTruthy();
+    expect(screen.getByText("shared 会话 11")).toBeTruthy();
 
-    fireEvent.click(within(sharedAfter).getByText("展开更多"));
-    await within(sharedAfter).findByText("shared 会话 23");
-    expect(within(sharedAfter).queryByText("展开更多")).toBeNull();
+    fireEvent.click(screen.getByText("展开更多"));
+    await screen.findByText("shared 会话 23");
+    expect(screen.queryByText("展开更多")).toBeNull();
   });
 
   it("keeps the expand button available after a request fails", async () => {
     renderNav();
     await screen.findByText("shared 会话 10");
-    const shared = screen.getByText("共享专家").closest("section")!;
     list.mockRejectedValueOnce(new Error("network"));
-    fireEvent.click(within(shared).getByText("展开更多"));
+    fireEvent.click(screen.getByText("展开更多"));
     await waitFor(() =>
-      expect(within(shared).getByText("展开更多")).not.toBeDisabled(),
+      expect(screen.getByText("展开更多")).not.toBeDisabled(),
     );
-    fireEvent.click(within(shared).getByText("展开更多"));
-    await within(shared).findByText("shared 会话 11");
+    fireEvent.click(screen.getByText("展开更多"));
+    await screen.findByText("shared 会话 11");
   });
 
   it("keeps the requested page size when a session event refreshes during expansion", async () => {
     let resolveOlder: (value: OctopThread[]) => void = () => {};
     renderNav();
     await screen.findByText("shared 会话 10");
-    const shared = screen.getByText("共享专家").closest("section")!;
     list.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveOlder = resolve;
         }),
     );
-    fireEvent.click(within(shared).getByText("展开更多"));
+    fireEvent.click(screen.getByText("展开更多"));
     act(() => {
       emitSessionEvent({
         kind: "sessionsChanged",
@@ -201,13 +192,13 @@ describe("minimal expert conversation pagination", () => {
         agentId: "shared",
       });
     });
-    await within(shared).findByText("shared 会话 20");
+    await screen.findByText("shared 会话 20");
     expect(list).toHaveBeenLastCalledWith("shared", 21);
     await act(async () => {
       resolveOlder(pageFor("shared").slice(0, 21));
     });
-    expect(within(shared).getByText("shared 会话 20")).toBeTruthy();
-    expect(within(shared).queryByText("shared 会话 21")).toBeNull();
+    expect(screen.getByText("shared 会话 20")).toBeTruthy();
+    expect(screen.queryByText("shared 会话 21")).toBeNull();
   });
 
   it("hides expand while search is showing the session catalog", async () => {

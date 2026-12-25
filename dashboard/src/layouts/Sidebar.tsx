@@ -1,4 +1,18 @@
 import {
+  navAllowed,
+  userCanKey,
+  PERSONALIZATION_TAB_PERMISSIONS,
+} from "../utils/permissions";
+import {
+  BriefcaseBusiness,
+  Plus as NewIcon,
+  Library as LibraryIcon,
+  Wrench as ToolIcon,
+  Timer as AutoIcon,
+  ChartNoAxesColumn as StatsIcon,
+  Settings as ConfigIcon,
+} from "lucide-react";
+import {
   lazy,
   Suspense,
   useCallback,
@@ -32,7 +46,7 @@ import type { MinimalNavPane } from "./layoutModeStorage";
 import SidebarCollapsedIconNav from "./SidebarCollapsedIconNav";
 
 const MinimalRecordsHost = lazy(() => import("./MinimalRecordsHost"));
-import SidebarMinimalPaneToggle from "./SidebarMinimalPaneToggle";
+
 import { useChatSidebarOpen } from "../pages/Chat/hooks/useChatSidebarState";
 import {
   isMacPlatform,
@@ -440,7 +454,7 @@ export default function Sidebar({
   const setUser = useSetCurrentUser();
   const { hasUpdate } = useUpdateStatus();
   const { mobileEnabled } = useServerCapabilities();
-  const { layoutMode, minimalPane, setMinimalPane } = useLayoutMode();
+  const { layoutMode, setMinimalPane } = useLayoutMode();
   const isMinimal = layoutMode === "minimal";
   const onChatPath = isChatPath(location.pathname);
   const [chatSidebarOpen, setChatSidebarOpen] = useChatSidebarOpen();
@@ -566,7 +580,7 @@ export default function Sidebar({
     <>
       <img
         src={isRailCollapsed ? publicUrl("logo_mark.svg") : wordmarkSrc}
-        alt="Octop"
+        alt="小筑"
         className={isRailCollapsed ? styles.brandMarkCollapsed : undefined}
         style={{
           height: isRailCollapsed ? 26 : isMobile ? 38 : 36,
@@ -630,20 +644,6 @@ export default function Sidebar({
     />
   );
 
-  const primaryItems = navSections.find((section) => !section.id)?.items ?? [];
-  const namedSections = navSections.filter((section) => section.id);
-  const firstNamed = namedSections[0];
-  const settingsPaneLabel = firstNamed ? navSectionLabel(firstNamed, t) : null;
-  const groupedItems = namedSections.flatMap((section) =>
-    section.id && isGroupCollapsed(section.id) ? [] : section.items,
-  );
-
-  useEffect(() => {
-    if (isMinimal && !settingsPaneLabel && minimalPane === "settings") {
-      setMinimalPane("records");
-    }
-  }, [isMinimal, settingsPaneLabel, minimalPane, setMinimalPane]);
-
   const handleToggleChatRail = useCallback(() => {
     if (onChatPath && chatSidebarOpen) {
       setChatSidebarOpen(false);
@@ -653,15 +653,6 @@ export default function Sidebar({
     setChatSidebarOpen(true);
     if (!onChatPath) navigate("/chat");
   }, [chatSidebarOpen, navigate, onChatPath, setChatSidebarOpen]);
-
-  const paneToggle = settingsPaneLabel ? (
-    <SidebarMinimalPaneToggle
-      settingsLabel={settingsPaneLabel}
-      minimalPane={minimalPane}
-      collapsed={isRailCollapsed}
-      onSelect={selectMinimalPane}
-    />
-  ) : null;
 
   const classicNavBody = isRailCollapsed ? (
     <SidebarCollapsedIconNav
@@ -691,63 +682,87 @@ export default function Sidebar({
     />
   );
 
+  const toolTabs = (["skills", "plugins", "memory", "mbti"] as const).filter(
+    (tab) => userCanKey(user, PERSONALIZATION_TAB_PERMISSIONS[tab]),
+  );
   const minimalNavBody = (
     <div className={styles.minimalNavBody}>
-      {isRailCollapsed ? (
-        <div style={{ flexShrink: 0 }}>
-          <SidebarCollapsedIconNav
-            items={primaryItems}
-            selectedKey={selectedKey}
-            onNavigate={handleNavigate}
-            role={role}
-            hasUpdate={hasUpdate}
-            t={t}
-          />
-          {paneToggle}
-          {minimalPane === "settings" ? (
-            <SidebarCollapsedIconNav
-              items={groupedItems}
-              selectedKey={selectedKey}
-              onNavigate={handleNavigate}
-              role={role}
-              hasUpdate={hasUpdate}
-              t={t}
-            />
-          ) : null}
-        </div>
-      ) : (
-        <>
-          <div className={styles.minimalPrimaryBlock}>
-            <NavList
-              sections={navSections}
-              selectedKey={selectedKey}
-              onNavigate={handleNavigate}
-              isMobile={isMobile}
-              isGroupCollapsed={isGroupCollapsed}
-              toggleGroup={toggleGroup}
-              sectionFilter="primary"
-            />
-            {paneToggle}
-          </div>
-          <div
-            className={styles.minimalSettingsPane}
-            hidden={minimalPane !== "settings"}
-          >
-            <NavList
-              sections={navSections}
-              selectedKey={selectedKey}
-              onNavigate={handleNavigate}
-              isMobile={isMobile}
-              isGroupCollapsed={isGroupCollapsed}
-              toggleGroup={toggleGroup}
-              sectionFilter="grouped"
-              hideHeaderIds={
-                firstNamed?.id ? new Set([firstNamed.id]) : undefined
-              }
-            />
-          </div>
-        </>
-      )}
+      <nav
+        className={styles.legalNav}
+        data-compact={isRailCollapsed}
+        aria-label="小筑工作台"
+      >
+        {[
+          {
+            title: "律师工作台",
+            path: "/lawyers",
+            icon: BriefcaseBusiness,
+            show: navAllowed(user, "lawyers"),
+          },
+          {
+            title: "新建对话",
+            path: "/chat",
+            icon: NewIcon,
+            show: true,
+            active:
+              onChatPath &&
+              location.pathname.split("/").filter(Boolean).length < 3,
+          },
+          {
+            title: "资料库",
+            path: "/knowledge-bases",
+            icon: LibraryIcon,
+            show: navAllowed(user, "knowledge-bases"),
+          },
+          {
+            title: "工具",
+            path: "/personalization/" + toolTabs[0],
+            icon: ToolIcon,
+            show: toolTabs.length > 0,
+            active: location.pathname.startsWith("/personalization/"),
+          },
+          {
+            title: "自动化",
+            path: "/tasks",
+            icon: AutoIcon,
+            show: navAllowed(user, "tasks"),
+          },
+          {
+            title: "Token 统计",
+            path: "/token-usage",
+            icon: StatsIcon,
+            show: navAllowed(user, "token-usage"),
+          },
+          {
+            title: "应用设置",
+            path: "/admin/advanced",
+            icon: ConfigIcon,
+            show: navAllowed(user, "admin-advanced"),
+          },
+        ].map(
+          ({ title, path, icon: Icon, show, active }) =>
+            show && (
+              <button
+                key={path}
+                type="button"
+                title={title}
+                aria-label={title}
+                aria-current={
+                  active ?? location.pathname === path ? "page" : undefined
+                }
+                onClick={() => {
+                  if (path !== "/chat") return handleNavigate(path);
+                  selectMinimalPane("records");
+                  navigate("/chat", { state: { newConversation: true } });
+                  if (isMobile) onToggle();
+                }}
+              >
+                <Icon size={18} strokeWidth={1.7} />
+                {!isRailCollapsed && title}
+              </button>
+            ),
+        )}
+      </nav>
       {/*
         Chat route: empty mount point — Chat portals live sessions here.
         Other routes: MinimalRecordsHost keeps expert/session nav available.
@@ -755,7 +770,7 @@ export default function Sidebar({
       <div
         id={CHAT_HISTORY_RAIL_ID}
         className={styles.minimalRecordsPane}
-        hidden={isRailCollapsed || minimalPane !== "records"}
+        hidden={isRailCollapsed}
       >
         {!onChatPath ? (
           <Suspense fallback={null}>
@@ -782,7 +797,7 @@ export default function Sidebar({
           width: EXPANDED_WIDTH,
           boxSizing: "border-box",
           paddingLeft: "env(safe-area-inset-left, 0px)",
-          background: "var(--fn-sidebar-bg)",
+          background: !isDark && isMinimal ? "#f1f3ee" : "var(--fn-sidebar-bg)",
           borderRight: "1px solid var(--fn-sidebar-border)",
           zIndex: 100,
           display: "flex",
@@ -841,8 +856,7 @@ export default function Sidebar({
         <div
           style={{
             flex: 1,
-            overflow:
-              isMinimal && minimalPane === "records" ? "hidden" : "auto",
+            overflow: "auto",
             minHeight: 0,
             display: "flex",
             flexDirection: "column",
@@ -901,7 +915,7 @@ export default function Sidebar({
           minWidth: `max(${
             isRailCollapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH
           }px, var(--window-controls-inset-start, 0px))`,
-          background: "var(--fn-sidebar-bg)",
+          background: !isDark && isMinimal ? "#f1f3ee" : "var(--fn-sidebar-bg)",
           borderRight: "none",
           transition:
             "width 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
@@ -932,8 +946,7 @@ export default function Sidebar({
           style={{
             flex: 1,
             minHeight: 0,
-            overflowY:
-              isMinimal && minimalPane === "records" ? "hidden" : "auto",
+            overflowY: "auto",
             overflowX: "hidden",
             display: "flex",
             flexDirection: "column",

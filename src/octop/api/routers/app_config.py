@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -49,22 +49,6 @@ def _theme_in_raw_config(text: str) -> str | None:
     return value if isinstance(value, str) else ""
 
 
-class DatabaseConfigBody(BaseModel):
-    driver: Literal["sqlite", "postgresql"] = "sqlite"
-    sqlite_path: str = "octop.db"
-    host: str = "127.0.0.1"
-    port: int = 5432
-    database: str = "octop"
-    user: str = "octop"
-    password: str | None = Field(
-        default=None,
-        description="Null keeps the saved password, an empty string clears it, any other value replaces it.",
-    )
-    url: str | None = Field(
-        default=None,
-        description="PostgreSQL URL. When set, it replaces host, port, database, user, and password.",
-    )
-
 
 class TlsConfigBody(BaseModel):
     enabled: bool = False
@@ -92,7 +76,6 @@ class AppConfigBody(BaseModel):
     enable_api_docs: bool
     require_setup_password: bool
     max_upload_mb: int
-    database: DatabaseConfigBody
     tls: TlsConfigBody
 
 
@@ -102,11 +85,10 @@ class RawConfigBody(BaseModel):
 
 class AppConfigView(BaseModel):
     path: str
-    raw: str = Field(description="On-disk config.json text, including secrets.")
+    raw: str = Field(description="Editable settings, excluding the database.")
     valid: bool
     error: str | None = None
     config: AppConfigBody | None = None
-    has_database_password: bool = False
     overrides: list[str] = Field(
         default_factory=list,
         description="Environment variables that override the file after restart.",
@@ -118,14 +100,19 @@ class AppConfigView(BaseModel):
 def _view(server: OctopServer) -> AppConfigView:
     snap = read_app_config(server.paths.config)
     config = AppConfigBody.model_validate(snap.config) if snap.config is not None else None
+    # Never expose connection settings, including through the JSON editor.
+    raw = ""
+    if snap.valid:
+        data = json.loads(snap.raw or "{}")
+        data.pop("database", None)
+        raw = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     return AppConfigView(
         path=snap.path,
-        raw=snap.raw,
+        raw=raw,
         valid=snap.valid,
         error=snap.error,
         config=config,
-        has_database_password=snap.has_database_password,
-        overrides=snap.overrides,
+        overrides=[key for key in snap.overrides if not key.startswith("OCTOP_DATABASE_")],
         service_mode=snap.service_mode,
         restart_available=snap.restart_available,
     )
@@ -136,7 +123,7 @@ async def get_app_config(
     _: Any = Depends(require_permission("app_config")),
     server: OctopServer = Depends(get_server),
 ) -> AppConfigView:
-    """Return the on-disk process config. ``database.password`` is omitted from the form payload."""
+    """Return editable process settings."""
     return _view(server)
 
 

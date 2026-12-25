@@ -138,7 +138,7 @@ describe("PersonalizationPage expert ownership", () => {
 
     renderPage();
 
-    expect(screen.getByText("skills:none")).toBeInTheDocument();
+    expect(screen.getByText("skills:mine-1")).toBeInTheDocument();
     expect(screen.queryByText(/shared-1/)).not.toBeInTheDocument();
   });
 
@@ -148,10 +148,10 @@ describe("PersonalizationPage expert ownership", () => {
 
     renderPage();
 
-    for (const name of ["skills", "tools", "plugins", "memory", "channels"]) {
+    for (const name of ["skills", "plugins", "memory"]) {
       expect(screen.getAllByText(`${name}:mine-1`).length).toBeGreaterThan(0);
     }
-    expect(screen.getByText("subagents:mine-1")).toBeInTheDocument();
+    expect(screen.queryByText(/^(subagents|tools|channels):/)).not.toBeInTheDocument();
     expect(screen.getByText("mbti:mine-1")).toBeInTheDocument();
   });
 

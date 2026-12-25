@@ -58,16 +58,9 @@ export interface SelectedRelease {
   releasesUrl: string;
 }
 
-const ALLOWED_DOWNLOAD_HOST = "download.octop.cloud";
-
-/** Only ``https`` assets from the fixed download host are accepted. */
-export function isValidAssetUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" && parsed.hostname === ALLOWED_DOWNLOAD_HOST;
-  } catch {
-    return false;
-  }
+/** Local builds do not trust external installers. */
+export function isValidAssetUrl(_url: string): boolean {
+  return false;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { offTopic, priority } from "../../industry";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -100,7 +101,7 @@ function configField(field: PluginConfigField) {
 
 export default function AgentPluginsPanel({ agentId }: AgentPluginsPanelProps) {
   const { t } = useTranslation();
-  const [plugins, setPlugins] = useState<AgentPlugin[]>([]);
+  const [allPlugins, setPlugins] = useState<AgentPlugin[]>([]);
   const [tools, setTools] = useState<AgentPluginTool[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
@@ -138,6 +139,21 @@ export default function AgentPluginsPanel({ agentId }: AgentPluginsPanelProps) {
     });
   }, [load]);
 
+  const plugins = useMemo(
+    () =>
+      allPlugins
+        .filter(
+          (row) =>
+            !offTopic(row.id, row.name, row.description, row.group) &&
+            !["games", "lifestyle"].includes(row.group || ""),
+        )
+        .sort(
+          (a, b) =>
+            priority(a.id, a.name, a.description) -
+            priority(b.id, b.name, b.description),
+        ),
+    [allPlugins],
+  );
   const detail = plugins.find((plugin) => plugin.id === detailId) ?? null;
   const detailTools = useMemo(
     () => tools.filter((tool) => tool.plugin_id === detailId),

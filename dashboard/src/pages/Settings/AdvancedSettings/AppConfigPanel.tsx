@@ -47,16 +47,6 @@ const INITIAL: AppConfigInput = {
   enable_api_docs: false,
   require_setup_password: true,
   max_upload_mb: 100,
-  database: {
-    driver: "sqlite",
-    sqlite_path: "octop.db",
-    host: "127.0.0.1",
-    port: 5432,
-    database: "octop",
-    user: "octop",
-    password: "",
-    url: "",
-  },
   tls: {
     enabled: false,
     mode: "",
@@ -122,8 +112,6 @@ export default function AppConfigPanel() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [overrides, setOverrides] = useState<string[]>([]);
   const [restartAvailable, setRestartAvailable] = useState(false);
-  const [hasPassword, setHasPassword] = useState(false);
-  const [clearPassword, setClearPassword] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
   const [rawDirty, setRawDirty] = useState(false);
   const [jsonError, setJsonError] = useState<"invalid" | "not-object" | null>(
@@ -131,8 +119,6 @@ export default function AppConfigPanel() {
   );
   const [fileOpen, setFileOpen] = useState(true);
 
-  const driver = Form.useWatch(["database", "driver"], form) ?? "sqlite";
-  const dbUrl = Form.useWatch(["database", "url"], form) ?? "";
   const timezone = Form.useWatch("default_timezone", form) ?? "";
   const timezoneOptions = useMemo(() => {
     const current = String(timezone);
@@ -142,7 +128,6 @@ export default function AppConfigPanel() {
         : IANA_TIME_ZONES;
     return names.map((value) => ({ value, label: value }));
   }, [timezone]);
-  const urlSet = String(dbUrl).trim().length > 0;
   const restartLocked = restartPhase !== "idle" && restartPhase !== "timeout";
   const dirty = formDirty || rawDirty;
 
@@ -156,8 +141,6 @@ export default function AppConfigPanel() {
       setFileError(view.error);
       setOverrides(view.overrides);
       setRestartAvailable(view.restart_available);
-      setHasPassword(view.has_database_password);
-      setClearPassword(false);
       setFormDirty(false);
       setRawDirty(false);
       setJsonError(parseConfigJson(view.raw));
@@ -165,7 +148,6 @@ export default function AppConfigPanel() {
       if (view.config) {
         form.setFieldsValue({
           ...view.config,
-          database: { ...view.config.database, password: "" },
         });
       }
       queueMicrotask(() => {
@@ -199,16 +181,9 @@ export default function AppConfigPanel() {
   };
 
   const saveForm = async (values: AppConfigInput) => {
-    const typed = values.database.password;
-    const password = urlSet ? null : clearPassword ? "" : typed ? typed : null;
     const body: AppConfigInput = {
       ...values,
       cors_origins: cleanLines(values.cors_origins),
-      database: {
-        ...values.database,
-        password,
-        url: String(values.database.url ?? "").trim() || null,
-      },
       tls: {
         ...values.tls,
         domains: cleanLines(values.tls.domains),
@@ -258,10 +233,6 @@ export default function AppConfigPanel() {
     form.submit();
   };
 
-  const dbOverrides = overrides.filter((name) =>
-    name.startsWith("OCTOP_DATABASE_"),
-  );
-
   const jsonMessage =
     jsonError === "not-object"
       ? t("adminAppConfig.jsonNotObject")
@@ -302,18 +273,8 @@ export default function AppConfigPanel() {
       />
       <Spin spinning={loading} wrapperClassName={styles.spinHost}>
         <div className={styles.workspace}>
-          {dbOverrides.length > 0 || !valid ? (
+          {!valid ? (
             <div className={styles.intro}>
-              {dbOverrides.length > 0 ? (
-                <Alert
-                  className={styles.alert}
-                  type="warning"
-                  showIcon
-                  message={t("adminAppConfig.envOverride", {
-                    name: dbOverrides.join(", "),
-                  })}
-                />
-              ) : null}
               {!valid ? (
                 <Alert
                   className={styles.alert}
@@ -599,171 +560,6 @@ export default function AppConfigPanel() {
                         )}
                       />
                     </div>
-                  </section>
-
-                  <section className={styles.section}>
-                    <div className={styles.sectionHeader}>
-                      <h4 className={styles.sectionTitle}>
-                        {t("adminAppConfig.sectionDatabase")}
-                      </h4>
-                      <p className={styles.sectionHint}>
-                        {t("adminAppConfig.sectionDatabaseHint")}
-                      </p>
-                    </div>
-                    <Form.Item
-                      name={["database", "driver"]}
-                      label={t("adminAppConfig.driver")}
-                    >
-                      <Select
-                        options={[
-                          {
-                            value: "sqlite",
-                            label: t("adminAppConfig.driverSqlite"),
-                          },
-                          {
-                            value: "postgresql",
-                            label: t("adminAppConfig.driverPostgres"),
-                          },
-                        ]}
-                      />
-                    </Form.Item>
-                    {driver === "sqlite" ? (
-                      <Form.Item
-                        name={["database", "sqlite_path"]}
-                        label={t("adminAppConfig.sqlitePath")}
-                        extra={envExtra(
-                          t("adminAppConfig.sqlitePathHint"),
-                          "OCTOP_DATABASE_SQLITE_PATH",
-                        )}
-                        rules={[
-                          {
-                            required: true,
-                            message: t("adminAppConfig.required"),
-                          },
-                        ]}
-                      >
-                        <Input autoComplete="off" />
-                      </Form.Item>
-                    ) : (
-                      <>
-                        <div className={styles.fieldGrid}>
-                          <Form.Item
-                            name={["database", "host"]}
-                            label={t("adminAppConfig.dbHost")}
-                            extra={
-                              envExtra("", "OCTOP_DATABASE_HOST") || undefined
-                            }
-                            rules={[
-                              {
-                                required: !urlSet,
-                                message: t("adminAppConfig.required"),
-                              },
-                            ]}
-                          >
-                            <Input autoComplete="off" disabled={urlSet} />
-                          </Form.Item>
-                          <Form.Item
-                            name={["database", "port"]}
-                            label={t("adminAppConfig.dbPort")}
-                            extra={
-                              envExtra("", "OCTOP_DATABASE_PORT") || undefined
-                            }
-                            rules={[
-                              {
-                                required: !urlSet,
-                                message: t("adminAppConfig.required"),
-                              },
-                            ]}
-                          >
-                            <InputNumber
-                              min={1}
-                              max={65535}
-                              precision={0}
-                              style={{ width: "100%" }}
-                              disabled={urlSet}
-                            />
-                          </Form.Item>
-                          <Form.Item
-                            name={["database", "database"]}
-                            label={t("adminAppConfig.dbName")}
-                            extra={
-                              envExtra("", "OCTOP_DATABASE_NAME") || undefined
-                            }
-                            rules={[
-                              {
-                                required: !urlSet,
-                                message: t("adminAppConfig.required"),
-                              },
-                            ]}
-                          >
-                            <Input autoComplete="off" disabled={urlSet} />
-                          </Form.Item>
-                          <Form.Item
-                            name={["database", "user"]}
-                            label={t("adminAppConfig.dbUser")}
-                            extra={
-                              envExtra("", "OCTOP_DATABASE_USER") || undefined
-                            }
-                            rules={[
-                              {
-                                required: !urlSet,
-                                message: t("adminAppConfig.required"),
-                              },
-                            ]}
-                          >
-                            <Input autoComplete="off" disabled={urlSet} />
-                          </Form.Item>
-                        </div>
-                        <Form.Item
-                          name={["database", "password"]}
-                          label={t("adminAppConfig.dbPassword")}
-                          extra={
-                            urlSet
-                              ? t("adminAppConfig.dbUrlPasswordHint")
-                              : hasPassword
-                              ? envExtra(
-                                  t("adminAppConfig.dbPasswordKeep"),
-                                  "OCTOP_DATABASE_PASSWORD",
-                                )
-                              : envExtra(
-                                  t("adminAppConfig.dbPasswordEmpty"),
-                                  "OCTOP_DATABASE_PASSWORD",
-                                )
-                          }
-                        >
-                          <Input.Password
-                            autoComplete="new-password"
-                            disabled={urlSet || clearPassword}
-                          />
-                        </Form.Item>
-                        {hasPassword && !urlSet ? (
-                          <label className={styles.check}>
-                            <input
-                              type="checkbox"
-                              checked={clearPassword}
-                              onChange={(event) => {
-                                setClearPassword(event.target.checked);
-                                setFormDirty(true);
-                              }}
-                            />
-                            {t("adminAppConfig.dbPasswordClear")}
-                          </label>
-                        ) : null}
-                        <Form.Item
-                          name={["database", "url"]}
-                          label={t("adminAppConfig.dbUrl")}
-                          extra={envExtra(
-                            t("adminAppConfig.dbUrlHint"),
-                            "OCTOP_DATABASE_URL",
-                          )}
-                        >
-                          <Input.TextArea
-                            autoSize={{ minRows: 2, maxRows: 4 }}
-                            autoComplete="off"
-                          />
-                        </Form.Item>
-                      </>
-                    )}
                   </section>
 
                   <section className={styles.section}>

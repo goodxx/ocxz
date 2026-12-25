@@ -177,6 +177,13 @@ async def transcribe_audio(
     if not data:
         raise OctopError(ErrorCode.SLASH_BAD_ARGS, "audio file is empty")
     mime = audio.content_type or "audio/webm"
+    from octop.infra.desktop import desktop_shell_enabled
+
+    if desktop_shell_enabled() and not provider and _voice_manager(server).get_active()["stt"] == "browser":
+        from octop.infra.voice.local_dictation import transcribe_wav
+
+        text = await asyncio.to_thread(transcribe_wav, data)
+        return {"text": text, "confidence": None}
     result = await _voice_manager(server).transcribe(
         data,
         mime=mime,

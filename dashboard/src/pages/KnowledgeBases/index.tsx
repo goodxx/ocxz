@@ -949,14 +949,24 @@ export default function KnowledgeBasesPage() {
   );
   const graphAvailable = Boolean(capability?.graph?.enabled);
   const baseNeedle = baseQuery.trim().toLowerCase();
+  const [scope, setScope] = useState<"all" | "personal" | "team">("all");
   const visibleBases = useMemo(() => {
-    if (!baseNeedle) return bases;
-    return bases.filter((base) =>
+    const scoped = bases.filter(
+      (base) =>
+        scope === "all" ||
+        (scope === "personal"
+          ? base.owner_user_id === user?.id
+          : base.shared ||
+            base.visibility === "groups" ||
+            base.visibility === "all"),
+    );
+    if (!baseNeedle) return scoped;
+    return scoped.filter((base) =>
       [base.name, base.description, base.id, formatKnowledgeOwner(base)].some(
         (part) => (part ?? "").toLowerCase().includes(baseNeedle),
       ),
     );
-  }, [baseNeedle, bases]);
+  }, [baseNeedle, bases, scope, user?.id]);
   const docTreeData = useMemo(() => {
     const toAntd = (node: KnowledgeFileTreeNode): DocTreeNode => ({
       key: node.path,
@@ -3585,6 +3595,15 @@ export default function KnowledgeBasesPage() {
               ) : (
                 <div className={styles.catalog}>
                   <div className={styles.catalogToolbar}>
+                    <Segmented
+                      value={scope}
+                      options={[
+                        { value: "all", label: "全部" },
+                        { value: "personal", label: "个人" },
+                        { value: "team", label: "团队" },
+                      ]}
+                      onChange={(v) => setScope(v as typeof scope)}
+                    />
                     <span className={styles.gridCount}>
                       {t("knowledgeBases.totalBases", {
                         count: visibleBases.length,
@@ -3596,7 +3615,7 @@ export default function KnowledgeBasesPage() {
                         prefix={<Search size={14} />}
                         allowClear
                         value={baseQuery}
-                        placeholder={t("knowledgeBases.searchPlaceholder")}
+                        placeholder="搜索资料库"
                         onChange={(event) => setBaseQuery(event.target.value)}
                       />
                       <Segmented

@@ -1,3 +1,4 @@
+import { offTopic } from "../industry";
 import { useCallback, useState } from "react";
 import { App } from "antd";
 
@@ -126,7 +127,16 @@ export function useSkills(
           cache: "no-store",
         },
       );
-      const list = rows || [];
+      const list = (rows || []).filter(
+        (row) =>
+          !offTopic(
+            row.slug,
+            row.name,
+            row.description,
+            row.label,
+            row.display_name,
+          ),
+      );
       const corrupt = list.filter((row) => row.corrupt);
       if (corrupt.length > 0) {
         message.warning(

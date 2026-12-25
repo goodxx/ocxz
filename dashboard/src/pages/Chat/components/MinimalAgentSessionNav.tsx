@@ -1,15 +1,8 @@
-import {
-  lazy,
-  memo,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Dropdown } from "antd";
+import { Dropdown, Input, Modal, Button, message } from "antd";
+import { useCurrentUser } from "../../../hooks/useCurrentUser";
+import { useProjectFolders } from "../hooks/useProjectFolders";
 import type { MenuProps } from "antd";
 import {
   ChevronRight,
@@ -30,52 +23,20 @@ import {
   confirmDeleteConversation,
   deleteConversation,
 } from "../utils/deleteConversation";
-import { isAgentChatReady } from "../../../utils/agentError";
 import { isImeComposing } from "../../../utils/ime";
 import { sortSessions, toSession, type Session } from "../hooks/useSessions";
-import { openAgentUnread } from "../utils/openUnreadSession";
 import { saveSessionShared } from "../utils/shareSession";
 import { formatThreadTitle } from "../utils/threadTitle";
 import { onSessionEvent } from "../hooks/chatStore";
 import { useExpertSessionCatalog } from "../hooks/useExpertSessionCatalog";
-import { useHiddenSharedExperts } from "../hooks/useHiddenSharedExperts";
-import HiddenExpertsToggle from "./HiddenExpertsToggle";
-import { useExpertSort } from "../hooks/useExpertSort";
-import { ChatNavDrawerHost, useChatNavDrawers } from "./useChatNavDrawers";
-import { usePinnedExperts } from "../hooks/usePinnedExperts";
 import { useSessionWorkIds } from "../hooks/useSessionWorkIds";
-import { sortExpertsByPin } from "../utils/pinnedExpertsPrefs";
-import {
-  initialChatNavScope,
-  matchesChatNavScope,
-  type ChatNavScope,
-} from "../utils/chatNavScope";
-import AgentUnreadBadge from "./AgentUnreadBadge";
-import ChatNavScopeTabs, {
-  ChatNavCreateButton,
-  ChatNavScopeEmpty,
-} from "./ChatNavScopeTabs";
-import ExpertSortMenu from "./ExpertSortMenu";
-import SessionRefreshButton from "./SessionRefreshButton";
-import {
-  expertVisibleInNavSearch,
-  matchesNavQuery,
-} from "../utils/navSessionSearch";
+import { matchesNavQuery } from "../utils/navSessionSearch";
 import {
   resolveSessionWorkStatus,
   type SessionWorkStatus,
 } from "../utils/sessionWorkStatus";
-import { ExpertOwnerShareFlag } from "./SharedExpertHint";
-import RemoteExpertHint from "./RemoteExpertHint";
 import SessionShareMark from "./SessionShareMark";
 import SessionWorkStatusIcon from "./SessionWorkStatusIcon";
-import TeamChatBadge from "./TeamChatBadge";
-import { isTeamAgent } from "../../../utils/teamAgent";
-import ExpertNameLabel from "./ExpertNameLabel";
-import ExpertNavActions, { ExpertPinMark } from "./ExpertNavActions";
-import { canEditExpertFromChat } from "./canEditExpertFromChat";
-
-const ChatEditExpertDrawer = lazy(() => import("./ChatEditExpertDrawer"));
 import styles from "../index.module.less";
 
 /** Default preview size per expert in minimal nav (matches session page size). */
@@ -98,30 +59,6 @@ async function fetchAgentPreview(
     sessions: sortSessions(rows.slice(0, limit).map(toSession)),
     hasMore: rows.length > limit,
   };
-}
-
-const FOLDER_COLLAPSED_KEY = "octop:minimal-agent-folders-collapsed";
-
-function loadCollapsedFolders(): Set<string> {
-  try {
-    const raw = localStorage.getItem(FOLDER_COLLAPSED_KEY);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) {
-      return new Set(parsed.filter((x): x is string => typeof x === "string"));
-    }
-  } catch {
-    /* ignore */
-  }
-  return new Set();
-}
-
-function saveCollapsedFolders(collapsed: Set<string>) {
-  try {
-    localStorage.setItem(FOLDER_COLLAPSED_KEY, JSON.stringify([...collapsed]));
-  } catch {
-    /* ignore */
-  }
 }
 
 interface MinimalAgentSessionNavProps {
@@ -149,6 +86,7 @@ interface MinimalAgentSessionNavProps {
 }
 
 const PreviewSessionRow = memo(function PreviewSessionRow({
+  folderItems,
   session,
   isActive,
   workStatus,
@@ -163,6 +101,7 @@ const PreviewSessionRow = memo(function PreviewSessionRow({
   forkDisabled,
   forkDisabledHint,
 }: {
+  folderItems: NonNullable<MenuProps["items"]>;
   session: Session;
   isActive: boolean;
   workStatus: SessionWorkStatus;
@@ -214,6 +153,7 @@ const PreviewSessionRow = memo(function PreviewSessionRow({
 
   const menuItems: MenuProps["items"] = owned
     ? [
+        ...folderItems,
         ...(onShare
           ? [
               {
@@ -374,14 +314,11 @@ export default function MinimalAgentSessionNav({
   activeAgentId,
   activeSessions,
   onSelect,
-  onAgentSelect,
-  onNewChat,
   onDeleteActive,
   onRenameActive,
   onPinActive,
   onFork,
   onShare,
-  onRefreshSessions,
   activeForkDisabled,
   activeForkDisabledHint,
 }: MinimalAgentSessionNavProps) {
@@ -400,9 +337,6 @@ export default function MinimalAgentSessionNav({
   const rosterRef = useRef("");
   const liveWorkingIds = useSessionWorkIds();
   const [loading, setLoading] = useState(false);
-  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() =>
-    loadCollapsedFolders(),
-  );
   const agentKey = useMemo(
     () =>
       [...agents]
@@ -413,127 +347,31 @@ export default function MinimalAgentSessionNav({
   );
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [editAgent, setEditAgent] = useState<OctopAgent | null>(null);
-  // The editor pulls PDF, JSZip, and the skill catalog. Load it on first edit
-  // and keep it mounted so the drawer can animate closed.
-  const editDrawerMounted = useRef(false);
-  if (editAgent) editDrawerMounted.current = true;
-  const [showingHidden, setShowingHidden] = useState(false);
-  const [navScope, setNavScope] = useState<ChatNavScope>(() =>
-    initialChatNavScope(
-      agents.find((agent) => agent.agent_id === activeAgentId),
-    ),
-  );
-  const { pinnedIds, isPinned, togglePin } = usePinnedExperts();
-  const { mode: sortMode, setMode: setSortMode } = useExpertSort();
-  const navCreate = useChatNavDrawers();
-  const { filterVisible, pickHidden, hide, unhide, canHide } =
-    useHiddenSharedExperts();
-  const hiddenAgents = useMemo(
-    () =>
-      sortExpertsByPin(pickHidden(agents), pinnedIds, sortMode).filter(
-        (agent) => matchesChatNavScope(agent, navScope),
-      ),
-    [agents, pickHidden, pinnedIds, navScope, sortMode],
-  );
-  const sortedAgents = useMemo(() => {
-    const visible = filterVisible(agents);
-    return sortExpertsByPin(visible, pinnedIds, sortMode).filter((agent) =>
-      matchesChatNavScope(agent, navScope),
-    );
-  }, [agents, filterVisible, pinnedIds, navScope, sortMode]);
-  const searching = searchQuery.trim().length > 0;
-  const catalog = useExpertSessionCatalog(sortedAgents, searching);
-  const visibleAgents = useMemo(() => {
-    if (!searching) return sortedAgents;
-    return sortedAgents.filter((agent) => {
-      const own =
-        agent.agent_id === activeAgentId && activeSessions.length > 0
-          ? activeSessions
-          : catalog.byAgent[agent.agent_id] ?? byAgent[agent.agent_id] ?? [];
-      return expertVisibleInNavSearch(
-        agent.name,
-        own.map((session) => session.name),
-        searchQuery,
-      );
-    });
-  }, [
-    activeAgentId,
-    activeSessions,
-    byAgent,
-    catalog.byAgent,
-    searchQuery,
-    searching,
-    sortedAgents,
-  ]);
-  const listedHiddenAgents = useMemo(() => {
-    if (!showingHidden) return [];
-    const shown = new Set(visibleAgents.map((agent) => agent.agent_id));
-    return hiddenAgents.filter((agent) => {
-      if (shown.has(agent.agent_id)) return false;
-      if (!searching) return true;
-      return matchesNavQuery(agent.name, searchQuery);
-    });
-  }, [hiddenAgents, searchQuery, searching, showingHidden, visibleAgents]);
-  const navBlocks = useMemo(() => {
-    const blocks: Array<
-      | { kind: "agent"; agent: OctopAgent; key: string }
-      | { kind: "toggle"; key: string }
-    > = visibleAgents.map((agent) => ({
-      kind: "agent",
-      agent,
-      key: agent.agent_id,
-    }));
-    if (hiddenAgents.length === 0) return blocks;
-    blocks.push({ kind: "toggle", key: "hidden-toggle" });
-    if (showingHidden) {
-      for (const agent of listedHiddenAgents) {
-        blocks.push({
-          kind: "agent",
-          agent,
-          key: `hidden-${agent.agent_id}`,
-        });
+  const searchRef = useRef<HTMLInputElement>(null);
+  const user = useCurrentUser();
+  const folders = useProjectFolders(user?.id);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [folderName, setFolderName] = useState("");
+  useEffect(() => {
+    function focusSearch(e: KeyboardEvent) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k" &&
+        searchRef.current?.offsetParent
+      ) {
+        e.preventDefault();
+        searchRef.current.focus();
       }
     }
-    return blocks;
-  }, [hiddenAgents.length, listedHiddenAgents, showingHidden, visibleAgents]);
-
-  // Ensure the active expert folder stays open.
-  useEffect(() => {
-    if (!activeAgentId) return;
-    setCollapsedFolders((prev) => {
-      if (!prev.has(activeAgentId)) return prev;
-      const next = new Set(prev);
-      next.delete(activeAgentId);
-      saveCollapsedFolders(next);
-      return next;
-    });
-  }, [activeAgentId]);
-
-  const toggleFolder = useCallback((agentId: string) => {
-    setCollapsedFolders((prev) => {
-      const next = new Set(prev);
-      if (next.has(agentId)) next.delete(agentId);
-      else next.add(agentId);
-      saveCollapsedFolders(next);
-      return next;
-    });
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
-  const openFolderAndSelect = useCallback(
-    (agentId: string) => {
-      setCollapsedFolders((prev) => {
-        if (!prev.has(agentId)) return prev;
-        const next = new Set(prev);
-        next.delete(agentId);
-        saveCollapsedFolders(next);
-        return next;
-      });
-      onAgentSelect(agentId);
-    },
-    [onAgentSelect],
+  const searching = !!searchQuery.trim();
+  const catalog = useExpertSessionCatalog(
+    agents,
+    searching || !!folders.active,
   );
-
   const applyPreview = useCallback(
     (
       agentId: string,
@@ -567,21 +405,6 @@ export default function MinimalAgentSessionNav({
     },
     [applyPreview],
   );
-
-  const [refreshingSessions, setRefreshingSessions] = useState(false);
-  const refreshSessions = useCallback(async () => {
-    const ids = rosterRef.current.split(",").filter(Boolean);
-    setRefreshingSessions(true);
-    try {
-      await Promise.all([
-        ...ids.map((id) => refreshAgentPreview(id)),
-        onRefreshSessions?.(),
-        catalog.reload(),
-      ]);
-    } finally {
-      setRefreshingSessions(false);
-    }
-  }, [catalog.reload, onRefreshSessions, refreshAgentPreview]);
 
   const loadMore = useCallback(
     async (agentId: string) => {
@@ -760,16 +583,93 @@ export default function MinimalAgentSessionNav({
     [patchLocal, t],
   );
 
+  const all = agents.flatMap((agent) => {
+    const id = agent.agent_id;
+    const merged = new Map<string, Session>();
+    for (const session of [
+      ...(searching || folders.active ? catalog.byAgent[id] ?? [] : []),
+      ...(byAgent[id] ?? []),
+    ])
+      merged.set(session.id, session);
+    return [...merged.values()]
+      .filter(
+        (session) => !searching || matchesNavQuery(session.name, searchQuery),
+      )
+      .map((session) => ({ ...session, origin: agent }));
+  });
+  const ordered = sortSessions(all) as typeof all;
+  const renderGroup = (group: string) => {
+    const rows = ordered.filter((session) =>
+      folders.includes(session.origin.agent_id, session.id, group),
+    );
+    if (!rows.length)
+      return (
+        <div className={styles.minimalAgentEmpty}>
+          {loading || catalog.loading
+            ? "加载中…"
+            : searching
+            ? "没有匹配的对话"
+            : "暂无对话"}
+        </div>
+      );
+    return rows.map((session) => {
+      const agent = session.origin;
+      return (
+        <PreviewSessionRow
+          folderItems={[
+            {
+              key: "move",
+              label: "移动到",
+              children: [{ id: "", name: "最近对话" }, ...folders.projects]
+                .filter((p) => p.id !== group)
+                .map((p) => ({
+                  key: "move-" + p.id,
+                  label: p.name,
+                  onClick: () => folders.move(agent.agent_id, session.id, p.id),
+                })),
+            },
+            {
+              key: "archive",
+              label: group === "archive" ? "恢复到最近对话" : "归档",
+              onClick: () =>
+                folders.move(
+                  agent.agent_id,
+                  session.id,
+                  group === "archive" ? "" : "archive",
+                ),
+            },
+          ]}
+          key={JSON.stringify([agent.agent_id, session.id])}
+          session={session}
+          isActive={agent.agent_id === activeAgentId && session.id === activeId}
+          workStatus={resolveSessionWorkStatus(session, liveWorkingIds)}
+          onSelect={(id) => onSelect(id, agent.agent_id)}
+          onDelete={(id, compact) => handleDelete(agent.agent_id, id, compact)}
+          onRename={(id, name) => handleRename(agent.agent_id, id, name)}
+          onPin={(id, pinned) => handlePin(agent.agent_id, id, pinned)}
+          onContribute={(id, contributed) =>
+            handleContribute(agent.agent_id, id, contributed)
+          }
+          shareable={Boolean(agent.is_shared)}
+          onShare={onShare ? (id) => onShare(id, agent.agent_id) : undefined}
+          onFork={(id) => onFork(id, agent.agent_id)}
+          forkDisabled={
+            agent.agent_id === activeAgentId && session.id === activeId
+              ? activeForkDisabled
+              : undefined
+          }
+          forkDisabledHint={
+            agent.agent_id === activeAgentId && session.id === activeId
+              ? activeForkDisabledHint
+              : undefined
+          }
+        />
+      );
+    });
+  };
+  const more = agents.filter((a) => hasMoreByAgent[a.agent_id]);
   return (
-    <div className={cx(styles.sessionList, styles.minimalAgentNav)}>
-      {editDrawerMounted.current ? (
-        <Suspense fallback={null}>
-          <ChatEditExpertDrawer
-            agent={editAgent}
-            onClose={() => setEditAgent(null)}
-          />
-        </Suspense>
-      ) : null}
+    <div className={styles.projectHistory}>
       <div className={styles.sessionSearchWrap}>
         <Search
           size={14}
@@ -777,226 +677,163 @@ export default function MinimalAgentSessionNav({
           strokeWidth={2}
         />
         <input
+          ref={searchRef}
           type="search"
           className={styles.sessionSearchInput}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={t("chat.searchSessions", "搜索会话")}
+          placeholder="搜索对话   Ctrl K"
           aria-label={t("chat.searchSessions", "搜索会话")}
         />
       </div>
-      <div className={styles.sessionScopeRow}>
-        <ChatNavScopeTabs value={navScope} onChange={setNavScope} />
-      </div>
-      <div className={styles.sessionCreateRow}>
-        <ChatNavCreateButton
-          scope={navScope}
-          onCreate={() => navCreate.open(navScope)}
-        />
-        <SessionRefreshButton
-          busy={refreshingSessions}
-          onClick={() => void refreshSessions()}
-        />
-        <ExpertSortMenu mode={sortMode} onChange={setSortMode} />
-      </div>
-      <ChatNavDrawerHost scope={navCreate.scope} onClose={navCreate.close} />
-      {visibleAgents.length === 0 &&
-      (searching || loading || hiddenAgents.length === 0) ? (
-        searching ? (
-          <div className={styles.minimalAgentEmpty}>
-            {catalog.loading
-              ? t("common.loading")
-              : t("chat.noSearchResults", "没有匹配的会话")}
-          </div>
-        ) : (
-          <ChatNavScopeEmpty
-            scope={navScope}
-            onCreate={() => navCreate.open(navScope)}
-          />
-        )
-      ) : null}
-      {navBlocks.map((block) => {
-        if (block.kind === "toggle") {
-          return (
-            <HiddenExpertsToggle
-              key={block.key}
-              expanded={showingHidden}
-              count={hiddenAgents.length}
-              onToggle={() => setShowingHidden((open) => !open)}
-            />
-          );
-        }
-        const agent = block.agent;
-        const preview = byAgent[agent.agent_id] ?? [];
-        const catalogList = catalog.byAgent[agent.agent_id] ?? [];
-        const live =
-          agent.agent_id === activeAgentId && activeSessions.length > 0
-            ? activeSessions
-            : null;
-        const source = searching
-          ? live && live.length >= catalogList.length
-            ? live
-            : catalogList.length > 0
-            ? catalogList
-            : preview
-          : preview;
-        const list = searching
-          ? source.filter((session) =>
-              matchesNavQuery(session.name, searchQuery),
-            )
-          : source;
-        const ready = isAgentChatReady(agent.state);
-        const expanded = searching
-          ? list.length > 0
-          : !collapsedFolders.has(agent.agent_id);
 
-        return (
-          <section key={block.key} className={styles.minimalAgentSection}>
-            <div className={styles.minimalAgentHeader}>
-              <span className={styles.minimalAgentIconSlot}>
-                <button
-                  type="button"
-                  className={styles.minimalAgentChevronBtn}
-                  aria-expanded={expanded}
-                  aria-label={
-                    expanded ? t("nav.collapseSidebar") : t("nav.expandSidebar")
-                  }
-                  onClick={() => toggleFolder(agent.agent_id)}
-                >
-                  <ChevronRight
-                    size={14}
-                    strokeWidth={2}
-                    className={cx(
-                      styles.minimalAgentChevron,
-                      expanded && styles.minimalAgentChevronOpen,
-                    )}
-                    aria-hidden
-                  />
-                </button>
-              </span>
-              <button
-                type="button"
-                className={styles.minimalAgentFolderBtn}
-                onClick={() => openFolderAndSelect(agent.agent_id)}
-              >
-                <span className={styles.agentNameCluster}>
-                  <ExpertNameLabel
-                    name={agent.name}
-                    className={styles.minimalAgentName}
-                  />
-                  <ExpertOwnerShareFlag agent={agent} />
-                  <ExpertPinMark pinned={isPinned(agent.agent_id)} />
-                  <TeamChatBadge agent={agent} compact />
-                  <RemoteExpertHint agent={agent} compact />
-                </span>
-              </button>
-              <AgentUnreadBadge
-                count={agent.unread_count ?? 0}
-                onOpen={() => {
-                  void openAgentUnread(agent.agent_id, list, onSelect);
+      <div className={styles.folderLabel}>
+        项目
+        <Button
+          type="text"
+          size="small"
+          aria-label="新建项目"
+          title="新建项目"
+          onClick={() => {
+            setEditing("");
+            setFolderName("");
+          }}
+        >
+          ＋
+        </Button>
+        <Button
+          type="text"
+          size="small"
+          title="管理归档"
+          aria-label="管理归档"
+          onClick={() => folders.select("archive")}
+        >
+          •••
+        </Button>
+      </div>
+      {folders.projects.map((project) => (
+        <div key={project.id}>
+          <div className={styles.folderRow}>
+            <button
+              type="button"
+              aria-expanded={folders.active === project.id}
+              onClick={() =>
+                folders.select(folders.active === project.id ? "" : project.id)
+              }
+            >
+              <ChevronRight size={14} />
+              {project.pinned && <Pin size={12} />}
+              <span>{project.name}</span>
+            </button>
+            {folders.active === project.id && (
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: [
+                    {
+                      key: "pin",
+                      label: project.pinned ? "取消置顶" : "置顶",
+                      onClick: folders.pin,
+                    },
+                    {
+                      key: "rename",
+                      label: "重命名",
+                      onClick: () => {
+                        setEditing(folders.active);
+                        setFolderName(folders.current?.name || "");
+                      },
+                    },
+                    {
+                      key: "archive",
+                      label: "归档项目",
+                      onClick: () => folders.remove(true),
+                    },
+                    {
+                      key: "delete",
+                      danger: true,
+                      label: "删除项目",
+                      onClick: () =>
+                        Modal.confirm({
+                          title: "删除项目？对话将移回最近对话。",
+                          onOk: () => folders.remove(false),
+                        }),
+                    },
+                  ],
                 }}
-              />
-              <ExpertNavActions
-                variant="minimal"
-                pinned={isPinned(agent.agent_id)}
-                onTogglePin={() => togglePin(agent.agent_id)}
-                onNewChat={() => onNewChat(agent.agent_id)}
-                onEdit={
-                  canEditExpertFromChat(agent)
-                    ? () => setEditAgent(agent)
-                    : undefined
-                }
-                editingTeam={isTeamAgent(agent)}
-                onHide={
-                  canHide(agent) &&
-                  !hiddenAgents.some((row) => row.agent_id === agent.agent_id)
-                    ? () => hide(agent.agent_id)
-                    : undefined
-                }
-                onUnhide={
-                  hiddenAgents.some((row) => row.agent_id === agent.agent_id)
-                    ? () => unhide(agent.agent_id)
-                    : undefined
-                }
-              />
-            </div>
+              >
+                <Button size="small" type="text" aria-label="项目操作">
+                  •••
+                </Button>
+              </Dropdown>
+            )}
+          </div>
+          {(folders.active === project.id || searching) &&
+            renderGroup(project.id)}
+        </div>
+      ))}
+      <Modal
+        open={folders.active === "archive"}
+        onCancel={() => folders.select("")}
+        footer={null}
+        title="管理归档"
+      >
+        {folders.active === "archive" && folders.archived.length > 0 && (
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: folders.archived.map((p) => ({
+                key: p.id,
+                label: "恢复：" + p.name,
+                onClick: () => folders.restore(p.id),
+              })),
+            }}
+          >
+            <Button size="small" type="text">
+              恢复项目
+            </Button>
+          </Dropdown>
+        )}
 
-            {expanded ? (
-              <div className={styles.minimalAgentSessions}>
-                {!ready ? (
-                  <div className={styles.minimalAgentEmpty}>
-                    {t("chat.agentNotRunningHint")}
-                  </div>
-                ) : loading && list.length === 0 ? (
-                  <div className={styles.minimalAgentEmpty}>
-                    {t("common.loading")}
-                  </div>
-                ) : list.length === 0 ? (
-                  <div className={styles.minimalAgentEmpty}>
-                    {t("chat.noSessionsYet", "直接发消息即可开始对话")}
-                  </div>
-                ) : (
-                  <>
-                    {list.map((session) => (
-                      <PreviewSessionRow
-                        key={session.id}
-                        session={session}
-                        isActive={session.id === activeId}
-                        workStatus={resolveSessionWorkStatus(
-                          session,
-                          liveWorkingIds,
-                        )}
-                        onSelect={(id) => onSelect(id, agent.agent_id)}
-                        onDelete={(id, compact) =>
-                          handleDelete(agent.agent_id, id, compact)
-                        }
-                        onRename={(id, name) =>
-                          handleRename(agent.agent_id, id, name)
-                        }
-                        onPin={(id, pinned) =>
-                          handlePin(agent.agent_id, id, pinned)
-                        }
-                        onContribute={(id, contributed) =>
-                          handleContribute(agent.agent_id, id, contributed)
-                        }
-                        shareable={Boolean(agent.is_shared)}
-                        onShare={
-                          onShare
-                            ? (id) => onShare(id, agent.agent_id)
-                            : undefined
-                        }
-                        onFork={(id) => onFork(id, agent.agent_id)}
-                        forkDisabled={
-                          session.id === activeId
-                            ? activeForkDisabled
-                            : undefined
-                        }
-                        forkDisabledHint={
-                          session.id === activeId
-                            ? activeForkDisabledHint
-                            : undefined
-                        }
-                      />
-                    ))}
-                    {!searching && hasMoreByAgent[agent.agent_id] ? (
-                      <button
-                        type="button"
-                        className={styles.sessionLoadMore}
-                        onClick={() => void loadMore(agent.agent_id)}
-                        disabled={loadingMoreByAgent[agent.agent_id]}
-                      >
-                        {loadingMoreByAgent[agent.agent_id]
-                          ? t("common.loading")
-                          : t("chat.expandMore", "展开更多")}
-                      </button>
-                    ) : null}
-                  </>
-                )}
-              </div>
-            ) : null}
-          </section>
-        );
-      })}
+        {renderGroup("archive")}
+      </Modal>
+      <Modal
+        title={editing ? "重命名项目" : "新建项目"}
+        open={editing !== null}
+        onCancel={() => setEditing(null)}
+        onOk={() => {
+          if (
+            !folderName.trim() ||
+            [...folders.projects, ...folders.archived].some(
+              (p) => p.name === folderName.trim() && p.id !== editing,
+            )
+          ) {
+            message.warning("请输入不重复的项目名称");
+            return;
+          }
+          folders.save(editing || "", folderName.trim());
+          setEditing(null);
+        }}
+      >
+        <Input
+          maxLength={60}
+          value={folderName}
+          placeholder="项目名称"
+          onChange={(e) => setFolderName(e.target.value)}
+        />
+      </Modal>
+
+      <div className={styles.folderLabel}>最近对话</div>
+      {renderGroup("")}
+      {!searching && more.length > 0 && (
+        <button
+          type="button"
+          className={styles.sessionLoadMore}
+          disabled={more.some((a) => loadingMoreByAgent[a.agent_id])}
+          onClick={() => more.forEach((a) => void loadMore(a.agent_id))}
+        >
+          {t("chat.expandMore", "展开更多")}
+        </button>
+      )}
     </div>
   );
 }

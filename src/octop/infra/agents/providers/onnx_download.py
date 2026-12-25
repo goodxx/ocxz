@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 HF_ENDPOINT_OFFICIAL = "https://huggingface.co"
 HF_ENDPOINT_MIRROR = "https://hf-mirror.com"
 # Public COS bucket; objects live under /models/embedding/{model_id}/.
-COS_ENDPOINT_DEFAULT = "https://octop-1258344699.cos.ap-guangzhou.myqcloud.com"
+COS_ENDPOINT_DEFAULT = ""
 COS_PREFIX = "models/embedding"
 COS_MANIFEST_NAME = "files.json"
 COS_REVISION = "cos-mirror"
@@ -104,7 +104,7 @@ def build_download_candidates(model_name: str) -> list[DownloadCandidate]:
     """Build COS + official HF + hf-mirror candidates."""
     hf_repo = _hf_repo_id(model_name)
     probe_file = "config.json"
-    return [
+    candidates = [
         DownloadCandidate(
             kind="cos",
             probe_url=cos_file_url(model_name, probe_file),
@@ -127,6 +127,7 @@ def build_download_candidates(model_name: str) -> list[DownloadCandidate]:
             model_name=model_name,
         ),
     ]
+    return candidates if os.environ.get(_COS_BASE_ENV, "").strip() else candidates[1:]
 
 
 def probe_source(url: str, timeout_s: float = _PROBE_TIMEOUT_S) -> float:

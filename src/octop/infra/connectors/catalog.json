@@ -670,7 +670,7 @@
         "zh": "查看并操作运行 Octop 的这台电脑上的桌面应用：读取界面、截图、点击、输入和滚动（macOS 14+、Windows、Linux 桌面）"
       },
       "auth_kind": "custom_fields",
-      "doc_url": "https://github.com/TencentCloud/Octop/blob/main/docs/computer-use.md",
+      "doc_url": "https://github.com/goodxx/ocxz/blob/xiaozhu-dev/docs/computer-use.md",
       "icon": "open-computer-use",
       "color": "#2563eb",
       "phase": "available",

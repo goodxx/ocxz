@@ -14,3 +14,49 @@
   flex-direction: column;
   display: flex;
 }
+
+.tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 14px;
+  margin: 4px 0 16px;
+  max-height: 35vh;
+  overflow: auto;
+  flex-shrink: 0;
+  section {
+    border: 1px solid #72948542;
+    border-radius: 14px;
+    background: #698b790a;
+    padding: 14px;
+  }
+  b,
+  button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  b {
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  section > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  button {
+    font: inherit;
+    font-size: 13px;
+    justify-content: space-between;
+    background: #698b7914;
+    color: inherit;
+    padding: 9px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #698b7925;
+    border-color: #698b7966;
+  }
+}

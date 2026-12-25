@@ -1,0 +1,9 @@
+id: xz-lawyer
+version: 0.1.0
+name: 律师实务
+description: 合同条款定位 · 案件时间线
+author: 小筑
+kind: tool
+entry: main.py
+group: tools
+icon: "⚖️"

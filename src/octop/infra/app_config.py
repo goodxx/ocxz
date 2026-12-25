@@ -185,6 +185,14 @@ def save_raw_config(path: Path, text: str) -> None:
         raise _invalid(f"line {exc.lineno}, column {exc.colno}") from exc
     if not isinstance(parsed, dict):
         raise _invalid("config must be a JSON object")
+    if "database" in parsed:
+        raise _invalid("database is managed by the server")
+    try:
+        existing = read_json_object(path) or {}
+    except JsonFileCorruptError as exc:
+        raise corrupt_config_error(exc.path, exc.detail) from exc
+    if "database" in existing:
+        parsed["database"] = existing["database"]
     _validate(parsed)
     write_json_atomic(path, parsed)
 
@@ -350,7 +358,7 @@ def _apply_structured(existing: dict[str, Any], incoming: dict[str, Any]) -> dic
     out["enable_api_docs"] = bool(incoming.get("enable_api_docs"))
     out["require_setup_password"] = bool(incoming.get("require_setup_password"))
     out["max_upload_mb"] = int(incoming["max_upload_mb"])
-    out["database"] = _merge_database(existing.get("database"), incoming.get("database") or {})
+
     out["tls"] = _merge_tls(existing.get("tls"), incoming.get("tls") or {})
     return out
 

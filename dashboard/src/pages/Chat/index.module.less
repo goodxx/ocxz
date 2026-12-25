@@ -474,3 +474,18 @@
   color: var(--ant-color-warning-text, #ad6800);
   margin-inline-end: 4px;
 }
+
+.commandDetails {
+  margin: 6px 0;
+  font-size: 13px;
+  summary { cursor: pointer; opacity: .8; }
+  pre {
+    background: rgba(128,128,128,.1);
+    border-radius: 8px;
+    padding: 10px 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 260px;
+    overflow: auto;
+  }
+}

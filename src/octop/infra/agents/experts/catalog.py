@@ -881,6 +881,8 @@ class ExpertCatalog:
                 if not isinstance(data, dict):
                     continue
                 ex_id = str(data.get("id") or entry.name)
+                if ex_id == "parenting-companion":
+                    continue
                 prompt_files = [str(f) for f in (data.get("prompt_files") or [])]
                 seed_paths = discover_seed_paths(entry)
                 summary = ExpertSummary(

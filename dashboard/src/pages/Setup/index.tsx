@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Segmented, Steps, Typography } from "antd";
-import { Lock, UserCog, Cpu, CheckCircle, Wand2, Database } from "lucide-react";
+import { Lock, UserCog, Cpu, CheckCircle, Wand2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import cx from "classnames";
 import { ensureLocaleBundle } from "../../i18n";
@@ -14,7 +14,6 @@ import { useTheme } from "../../context/ThemeContext";
 import { isNetworkFetchError } from "../../utils/networkError";
 import { publicUrl } from "../../utils/publicUrl";
 import { isDesktopShell } from "../../utils/desktopBridge";
-import DatabaseStep from "./steps/DatabaseStep";
 import PasswordStep from "./steps/PasswordStep";
 import AdminStep from "./steps/AdminStep";
 import type { AdminCreds } from "./steps/AdminStep";
@@ -24,7 +23,6 @@ import type { ProviderDraft } from "./wizardClient";
 import {
   wizardApi,
   wizardSession,
-  STEP_DATABASE,
   STEP_PASSWORD,
   STEP_ADMIN,
   STEP_MODEL,
@@ -104,18 +102,14 @@ export default function SetupPage() {
             if (valid) {
               if (
                 savedStep !== null &&
-                savedStep >= STEP_DATABASE &&
+                savedStep >= STEP_ADMIN &&
                 savedStep <= STEP_MODEL
               ) {
-                if (savedStep === STEP_DATABASE && status.database_bound) {
-                  goToStep(STEP_ADMIN);
-                } else {
-                  goToStep(savedStep);
-                }
+                goToStep(savedStep);
               } else if (savedStep === STEP_PASSWORD && passwordGate) {
                 goToStep(STEP_PASSWORD);
               } else {
-                goToStep(status.database_bound ? STEP_ADMIN : STEP_DATABASE);
+                goToStep(STEP_ADMIN);
               }
               setChecking(false);
               return;
@@ -139,9 +133,13 @@ export default function SetupPage() {
           try {
             await ensureWizardToken();
           } catch {
-            /* continue into database step; begin can be retried */
+            if (!cancelled) {
+              setOffline(true);
+              setChecking(false);
+            }
+            return;
           }
-          if (!cancelled) goToStep(STEP_DATABASE);
+          if (!cancelled) goToStep(STEP_ADMIN);
         }
         if (!cancelled) setChecking(false);
       })
@@ -157,20 +155,6 @@ export default function SetupPage() {
   }, [navigate, goToStep, ensureWizardToken, statusRetryKey, localAccount]);
 
   const handlePasswordVerified = () => {
-    goToStep(STEP_DATABASE);
-  };
-
-  const handleDatabaseAdopted = () => {
-    wizardSession.clearAll();
-    navigate("/login", { replace: true });
-  };
-
-  const handleDatabaseContinue = async () => {
-    try {
-      await ensureWizardToken();
-    } catch {
-      /* token may already exist after password step */
-    }
     goToStep(STEP_ADMIN);
   };
 
@@ -178,10 +162,6 @@ export default function SetupPage() {
     setAdminCreds(null);
     setProviderDraft(null);
     wizardSession.saveDraft({});
-    goToStep(STEP_DATABASE);
-  };
-
-  const handleBackFromDatabase = () => {
     if (!passwordRequired) return;
     wizardSession.clearToken();
     goToStep(STEP_PASSWORD);
@@ -234,26 +214,21 @@ export default function SetupPage() {
   const stepItems = passwordRequired
     ? [
         { title: t("wizard.steps.password"), icon: <Lock size={22} /> },
-        { title: t("wizard.steps.database"), icon: <Database size={22} /> },
         { title: t("wizard.steps.admin"), icon: <UserCog size={22} /> },
         { title: t("wizard.steps.model"), icon: <Cpu size={22} /> },
         { title: t("common.done"), icon: <CheckCircle size={22} /> },
       ]
     : [
-        { title: t("wizard.steps.database"), icon: <Database size={22} /> },
         { title: t("wizard.steps.admin"), icon: <UserCog size={22} /> },
         { title: t("wizard.steps.model"), icon: <Cpu size={22} /> },
         { title: t("common.done"), icon: <CheckCircle size={22} /> },
       ];
 
-  const stepIndex = (() => {
-    if (passwordRequired) return current;
-    // Password step omitted visually: map DATABASE..FINISH → 0..3
-    if (current <= STEP_DATABASE) return 0;
-    if (current === STEP_ADMIN) return 1;
-    if (current === STEP_MODEL) return 2;
-    return 3;
-  })();
+  // Keep the stored step IDs compatible with older wizard sessions.
+  const stepIndex =
+    current === STEP_PASSWORD
+      ? 0
+      : current - STEP_ADMIN + Number(passwordRequired);
 
   return (
     <div className={styles.wizardShell}>
@@ -272,7 +247,7 @@ export default function SetupPage() {
                     ? publicUrl("logo_horizontal_white.png")
                     : publicUrl("logo_horizontal_dark.png")
                 }
-                alt="Octop"
+                alt="小筑"
                 className={styles.wizardHeaderLogo}
               />
               <div className={styles.wizardHeaderBrandText}>
@@ -310,19 +285,13 @@ export default function SetupPage() {
           {current === STEP_PASSWORD && passwordRequired && (
             <PasswordStep onVerified={handlePasswordVerified} />
           )}
-          {current === STEP_DATABASE && (
-            <DatabaseStep
-              onContinue={() => void handleDatabaseContinue()}
-              onAdopted={handleDatabaseAdopted}
-              onBack={passwordRequired ? handleBackFromDatabase : undefined}
-            />
-          )}
           {current === STEP_ADMIN && (
             <AdminStep
+              ensureWizardToken={ensureWizardToken}
               createdCreds={adminCreds}
               passwordRequired={passwordRequired}
               lockUsername={localAccount}
-              onBack={handleBackFromAdmin}
+              onBack={passwordRequired ? handleBackFromAdmin : undefined}
               onCreated={(creds) => {
                 setAdminCreds(creds);
                 wizardSession.saveDraft({ adminUsername: creds.username });

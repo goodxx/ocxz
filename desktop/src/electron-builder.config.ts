@@ -19,14 +19,14 @@ if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(electronVersion)) {
   throw new Error(`Unsupported Octop release version: ${productVersion}`);
 }
 const artifactName = process.env.OCTOP_PLATFORM
-  ? `Octop-desktop-${process.env.OCTOP_PLATFORM}-${productVersion}.\${ext}`
-  : `Octop-desktop-\${os}-\${arch}-\${version}.\${ext}`;
-const productName = "Octop";
+  ? `ocxz-desktop-${process.env.OCTOP_PLATFORM}-${productVersion}.\${ext}`
+  : `ocxz-desktop-\${os}-\${arch}-\${version}.\${ext}`;
+const productName = "小筑";
 
 export default {
   extraMetadata: { version: electronVersion },
   artifactName,
-  appId: "com.tencent.octop",
+  appId: "io.github.goodxx.ocxz",
   productName,
   // extraResources places the portable tree outside asar. The shell reads
   // Dashboard from portable/packages/octop/dashboard, so it is not copied again.
@@ -95,15 +95,15 @@ export default {
   },
   linux: {
     target: ["deb", "rpm"],
-    executableName: "octop",
+    executableName: "ocxz",
     icon: "resources/icon.png",
     category: "Utility",
-    maintainer: "Octop",
+    maintainer: "goodxx",
   },
   deb: {
     // package.json name is octop-desktop. fpm package names live on the target,
     // not on linux (LinuxConfiguration rejects packageName).
-    packageName: "octop",
+    packageName: "ocxz",
     // Neither apt nor rpm has a finish page. The install script places a
     // desktop icon for the account that ran the install (or each normal
     // account when the installer is only root). A later upgrade refreshes an
@@ -112,7 +112,7 @@ export default {
     afterRemove: "build/linux-after-remove.sh",
   },
   rpm: {
-    packageName: "octop",
+    packageName: "ocxz",
     afterInstall: "build/linux-after-install.sh",
     afterRemove: "build/linux-after-remove.sh",
   },

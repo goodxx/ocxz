@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from importlib.metadata import PackageNotFoundError, version
+from octop import __version__
 from typing import TYPE_CHECKING, Any
 
 from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
@@ -19,10 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def _server_version() -> str:
-    try:
-        return version("octop")
-    except PackageNotFoundError:
-        return "0.0.0"
+    return __version__
 
 
 TOOLS: list[dict[str, Any]] = [

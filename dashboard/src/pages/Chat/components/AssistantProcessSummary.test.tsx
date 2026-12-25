@@ -70,16 +70,16 @@ describe("thinking display preference", () => {
     const { rerender } = render(
       <AssistantProcessSummary split={split} isStreaming />,
     );
-    expect(screen.getByText("Thinking content")).toBeInTheDocument();
+    expect(screen.getByText("分析请求")).toBeInTheDocument();
     rerender(<AssistantProcessSummary split={split} isStreaming={false} />);
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.queryByText("分析请求")).not.toBeInTheDocument();
   });
 
   it("collapses by default while streaming in team chats", () => {
     render(
       <AssistantProcessSummary split={thinkingSplit()} isStreaming isTeam />,
     );
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.queryByText("分析请求")).not.toBeInTheDocument();
     expect(screen.getByRole("button")).toHaveAttribute(
       "aria-expanded",
       "false",
@@ -158,7 +158,7 @@ describe("thinking display preference", () => {
       screen.getByRole("menuitem", { name: /chat.collapseThinking/ }),
     );
     expect(localStorage.getItem(COLLAPSE_THINKING_SOLO_KEY)).toBe("true");
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.queryByText("分析请求")).not.toBeInTheDocument();
     unmount();
     render(
       <>
@@ -166,7 +166,7 @@ describe("thinking display preference", () => {
         <AssistantProcessSummary split={thinkingSplit()} isStreaming />
       </>,
     );
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.queryByText("分析请求")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "更多" }));
     expect(
       await screen.findByRole("switch", { name: "chat.collapseThinking" }),
@@ -180,7 +180,7 @@ describe("thinking display preference", () => {
         <AssistantProcessSummary split={thinkingSplit()} isStreaming isTeam />
       </>,
     );
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.queryByText("分析请求")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "更多" }));
     const preference = await screen.findByRole("switch", {
       name: "chat.collapseThinking",
@@ -189,7 +189,7 @@ describe("thinking display preference", () => {
     fireEvent.click(preference);
     expect(localStorage.getItem(COLLAPSE_THINKING_TEAM_KEY)).toBe("false");
     expect(localStorage.getItem(COLLAPSE_THINKING_SOLO_KEY)).toBeNull();
-    expect(screen.getByText("Thinking content")).toBeInTheDocument();
+    expect(screen.getByText("分析请求")).toBeInTheDocument();
   });
 
   it("allows manual expansion during streaming without resetting on content updates", () => {
@@ -197,7 +197,7 @@ describe("thinking display preference", () => {
     const { rerender } = render(
       <AssistantProcessSummary split={thinkingSplit()} isStreaming />,
     );
-    expect(screen.queryByText("Thinking content")).not.toBeInTheDocument();
+    expect(screen.queryByText("分析请求")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button"));
     rerender(
       <AssistantProcessSummary
@@ -205,7 +205,7 @@ describe("thinking display preference", () => {
         isStreaming
       />,
     );
-    expect(screen.getByText("More thinking")).toBeInTheDocument();
+    expect(screen.getByText("分析请求")).toBeInTheDocument();
     rerender(
       <AssistantProcessSummary split={thinkingSplit()} isStreaming={false} />,
     );
@@ -308,10 +308,26 @@ describe("thinking display preference", () => {
     expect(preference).toBeChecked();
     fireEvent.click(preference);
     expect(localStorage.getItem(COLLAPSE_THINKING_SOLO_KEY)).toBe("false");
-    expect(screen.getByText("Thinking content")).toBeInTheDocument();
+    expect(screen.getByText("分析请求")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "更多" }));
     expect(
       await screen.findByRole("switch", { name: "chat.collapseThinking" }),
     ).not.toBeChecked();
   });
+});
+
+it("shows activity summaries and collapses actual commands", () => {
+  const split = runningToolSplit("shell");
+  split.tools[0].toolData!.arguments = JSON.stringify({
+    command: "git status",
+  });
+  const { rerender } = render(
+    <AssistantProcessSummary split={split} isStreaming />,
+  );
+  const toggle = screen.getByText("查看命令");
+  expect(toggle.closest("details")).not.toHaveAttribute("open");
+  toggle.click();
+  expect(screen.getByText("git status")).toBeVisible();
+  rerender(<AssistantProcessSummary split={thinkingSplit()} isStreaming />);
+  expect(screen.queryByText("Thinking content")).toBeNull();
 });

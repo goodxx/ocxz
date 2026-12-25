@@ -203,7 +203,7 @@ export default function OnboardingGuide({
       >
         <div className={styles.intro}>
           <img
-            src={publicUrl("octop-mascot-peek.webp")}
+            src={publicUrl("logo_mark.svg")}
             alt=""
             className={styles.mascot}
             draggable={false}

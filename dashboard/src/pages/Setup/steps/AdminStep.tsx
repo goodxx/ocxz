@@ -28,6 +28,7 @@ export interface AdminCreds {
 }
 
 interface Props {
+  ensureWizardToken: () => Promise<string>;
   /** When returning from a later step, admin was already created in this session. */
   createdCreds?: AdminCreds | null;
   /** Mirrors ``wizard_password_required``: desktop builds run without a password. */
@@ -40,6 +41,7 @@ interface Props {
 }
 
 export default function AdminStep({
+  ensureWizardToken,
   createdCreds,
   passwordRequired,
   lockUsername = false,
@@ -68,14 +70,16 @@ export default function AdminStep({
 
   const onFinish = async (values: FormValues) => {
     setError(null);
-    const wizardToken = wizardSession.loadToken();
-    if (!wizardToken) {
-      setError(t("wizard.sessionExpired"));
-      return;
-    }
     const password = passwordRequired ? values.password ?? "" : null;
     setSubmitting(true);
     try {
+      const wizardToken = passwordRequired
+        ? wizardSession.loadToken()
+        : await ensureWizardToken();
+      if (!wizardToken) {
+        setError(t("wizard.sessionExpired"));
+        return;
+      }
       const locale = i18n.language?.startsWith("zh") ? "zh" : "en";
       const created = await wizardApi.createAdmin(
         {

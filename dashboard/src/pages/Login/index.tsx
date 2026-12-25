@@ -1,3 +1,4 @@
+import BrandPanel from "./BrandPanel";
 import {
   useState,
   useEffect,
@@ -552,7 +553,7 @@ export default function LoginPage() {
           ? publicUrl("logo_horizontal_white.png")
           : publicUrl("logo_horizontal_dark.png")
       }
-      alt="Octop"
+      alt="小筑"
       style={{
         height: 48,
         width: "auto",
@@ -729,169 +730,75 @@ export default function LoginPage() {
     <div
       style={{
         minHeight: "100dvh",
-        boxSizing: "border-box",
         display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding:
-          "max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))",
-        background: "var(--fn-bg-layout)",
-        transition: "background var(--fn-transition)",
+        background: "var(--fn-bg-container)",
       }}
     >
-      <div style={cardStyle}>
-        {logo}
-
-        <h2
+      <BrandPanel />
+      <main
+        style={{
+          display: "grid",
+          placeItems: "center",
+          flex: 1,
+          padding: 24,
+          minWidth: 0,
+        }}
+      >
+        <div
           style={{
-            fontSize: 20,
-            fontWeight: 600,
-            color: "var(--fn-text-primary)",
-            margin: 0,
-            textAlign: "center",
+            ...cardStyle,
+            width: "100%",
+            maxWidth: 440,
+            padding: 0,
+            boxShadow: "none",
+            border: 0,
+            background: "transparent",
           }}
         >
-          {t("login.title")}
-        </h2>
-
-        <Input
-          prefix={
-            <User size={16} style={{ color: "var(--fn-text-quaternary)" }} />
-          }
-          placeholder={t("login.username")}
-          size="large"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          autoComplete={passwordlessLogin ? "username webauthn" : "username"}
-          name="username"
-          autoFocus
-          style={{ borderRadius: 10 }}
-        />
-
-        <Input.Password
-          prefix={
-            <Lock size={16} style={{ color: "var(--fn-text-quaternary)" }} />
-          }
-          placeholder={t("login.password")}
-          size="large"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          onPressEnter={handleLogin}
-          autoComplete="current-password"
-          name="password"
-          style={{ borderRadius: 10 }}
-        />
-
-        {ldap?.enabled && (
-          <p
+          <div style={{ fontSize: 18, color: "var(--fn-text-secondary)" }}>
+            小筑 · 律师智能工作台
+          </div>
+          <h2
             style={{
+              fontSize: 20,
+              fontWeight: 600,
+              color: "var(--fn-text-primary)",
               margin: 0,
-              marginTop: -8,
-              width: "100%",
-              fontSize: 12,
-              lineHeight: 1.5,
-              color: "var(--fn-text-tertiary)",
               textAlign: "center",
             }}
           >
-            {t("login.ldapHint", {
-              name: ldap.display_name.trim() || t("adminSso.ldap.kind"),
-            })}
-          </p>
-        )}
+            {t("login.title")}
+          </h2>
 
-        <CaptchaField
-          ref={captchaRef}
-          config={captcha}
-          resetKey={captchaResetKey}
-          slideHint={t("login.slideHint")}
-          slideVerifiedLabel={t("login.slideVerified")}
-          unsupportedLabel={t("login.unsupportedCaptcha")}
-          onReadyChange={setCaptchaReady}
-        />
+          <Input
+            prefix={
+              <User size={16} style={{ color: "var(--fn-text-quaternary)" }} />
+            }
+            placeholder={t("login.username")}
+            size="large"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete={passwordlessLogin ? "username webauthn" : "username"}
+            name="username"
+            autoFocus
+            style={{ borderRadius: 10 }}
+          />
 
-        <div
-          style={{
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <Checkbox
-            checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
-            style={{
-              margin: 0,
-              fontSize: 13,
-              color: "var(--fn-text-tertiary)",
-            }}
-          >
-            {t("login.remember")}
-          </Checkbox>
-          <button
-            type="button"
-            data-testid="login-forgot-password-toggle"
-            onClick={() => setShowForgotHelp(true)}
-            style={{
-              margin: 0,
-              padding: 0,
-              border: "none",
-              background: "none",
-              cursor: "pointer",
-              fontSize: 13,
-              lineHeight: 1.5,
-              color: "var(--fn-text-tertiary)",
-              flexShrink: 0,
-            }}
-          >
-            {t("login.forgotPassword", "Forgot password?")}
-          </button>
-        </div>
-        <ForgotPasswordModal
-          open={showForgotHelp}
-          onClose={() => setShowForgotHelp(false)}
-        />
+          <Input.Password
+            prefix={
+              <Lock size={16} style={{ color: "var(--fn-text-quaternary)" }} />
+            }
+            placeholder={t("login.password")}
+            size="large"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onPressEnter={handleLogin}
+            autoComplete="current-password"
+            name="password"
+            style={{ borderRadius: 10 }}
+          />
 
-        <Button
-          type="primary"
-          size="large"
-          block
-          loading={loading}
-          onClick={handleLogin}
-          disabled={!username || !password || !captchaReady}
-          style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
-        >
-          {t("login.submit")}
-        </Button>
-
-        {passwordlessLogin ? (
-          passkeyAvailable && !passkeyIpHost ? (
-            conditionalOk ? (
-              <Button
-                type="link"
-                block
-                icon={<Fingerprint size={16} />}
-                loading={loading}
-                onClick={() => void handlePasskeyLogin()}
-                style={{ height: 36, fontWeight: 500 }}
-              >
-                {t("login.passkeySignIn")}
-              </Button>
-            ) : (
-              <Button
-                size="large"
-                block
-                icon={<Fingerprint size={18} />}
-                loading={loading}
-                onClick={() => void handlePasskeyLogin()}
-                style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
-              >
-                {t("login.passkeySignIn")}
-              </Button>
-            )
-          ) : (
+          {ldap?.enabled && (
             <p
               style={{
                 margin: 0,
@@ -903,77 +810,187 @@ export default function LoginPage() {
                 textAlign: "center",
               }}
             >
-              {passkeyIpHost
-                ? t("apiErrors.WEBAUTHN_INVALID_DOMAIN")
-                : t("login.passkeyHttpsRequired")}
+              {t("login.ldapHint", {
+                name: ldap.display_name.trim() || t("adminSso.ldap.kind"),
+              })}
             </p>
-          )
-        ) : null}
+          )}
 
-        {(showCreateLocal || providers.length > 0) && (
+          <CaptchaField
+            ref={captchaRef}
+            config={captcha}
+            resetKey={captchaResetKey}
+            slideHint={t("login.slideHint")}
+            slideVerifiedLabel={t("login.slideVerified")}
+            unsupportedLabel={t("login.unsupportedCaptcha")}
+            onReadyChange={setCaptchaReady}
+          />
+
           <div
             style={{
               width: "100%",
               display: "flex",
               alignItems: "center",
+              justifyContent: "space-between",
               gap: 12,
-              color: "var(--fn-text-tertiary)",
-              fontSize: 13,
             }}
           >
-            <span
+            <Checkbox
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
               style={{
-                flex: 1,
-                height: 1,
-                background: "var(--fn-border-primary)",
+                margin: 0,
+                fontSize: 13,
+                color: "var(--fn-text-tertiary)",
               }}
-            />
-            {t("login.or")}
-            <span
+            >
+              {t("login.remember")}
+            </Checkbox>
+            <button
+              type="button"
+              data-testid="login-forgot-password-toggle"
+              onClick={() => setShowForgotHelp(true)}
               style={{
-                flex: 1,
-                height: 1,
-                background: "var(--fn-border-primary)",
+                margin: 0,
+                padding: 0,
+                border: "none",
+                background: "none",
+                cursor: "pointer",
+                fontSize: 13,
+                lineHeight: 1.5,
+                color: "var(--fn-text-tertiary)",
+                flexShrink: 0,
               }}
-            />
+            >
+              {t("login.forgotPassword", "Forgot password?")}
+            </button>
           </div>
-        )}
+          <ForgotPasswordModal
+            open={showForgotHelp}
+            onClose={() => setShowForgotHelp(false)}
+          />
 
-        {showCreateLocal && (
           <Button
+            type="primary"
             size="large"
             block
-            data-testid="login-create-local"
-            loading={localLoading}
-            onClick={() => void handleLocalAccount()}
+            loading={loading}
+            onClick={handleLogin}
+            disabled={!username || !password || !captchaReady}
             style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
           >
-            {t(
-              localAccountExists
-                ? "login.signInLocalAccount"
-                : "login.createLocalAccount",
-            )}
+            {t("login.submit")}
           </Button>
-        )}
 
-        {providers.length > 0 && (
-          <>
-            {providers.map((provider) => (
-              <Button
-                key={provider.kind}
-                size="large"
-                block
-                icon={providerIcon(provider)}
-                loading={ssoLoadingKind === provider.kind}
-                onClick={() => void onSso(provider.kind)}
-                style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
+          {passwordlessLogin ? (
+            passkeyAvailable && !passkeyIpHost ? (
+              conditionalOk ? (
+                <Button
+                  type="link"
+                  block
+                  icon={<Fingerprint size={16} />}
+                  loading={loading}
+                  onClick={() => void handlePasskeyLogin()}
+                  style={{ height: 36, fontWeight: 500 }}
+                >
+                  {t("login.passkeySignIn")}
+                </Button>
+              ) : (
+                <Button
+                  size="large"
+                  block
+                  icon={<Fingerprint size={18} />}
+                  loading={loading}
+                  onClick={() => void handlePasskeyLogin()}
+                  style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
+                >
+                  {t("login.passkeySignIn")}
+                </Button>
+              )
+            ) : (
+              <p
+                style={{
+                  margin: 0,
+                  marginTop: -8,
+                  width: "100%",
+                  fontSize: 12,
+                  lineHeight: 1.5,
+                  color: "var(--fn-text-tertiary)",
+                  textAlign: "center",
+                }}
               >
-                {t("login.oidcWith", { name: providerLabel(provider, t) })}
-              </Button>
-            ))}
-          </>
-        )}
-      </div>
+                {passkeyIpHost
+                  ? t("apiErrors.WEBAUTHN_INVALID_DOMAIN")
+                  : t("login.passkeyHttpsRequired")}
+              </p>
+            )
+          ) : null}
+
+          {(showCreateLocal || providers.length > 0) && (
+            <div
+              style={{
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                color: "var(--fn-text-tertiary)",
+                fontSize: 13,
+              }}
+            >
+              <span
+                style={{
+                  flex: 1,
+                  height: 1,
+                  background: "var(--fn-border-primary)",
+                }}
+              />
+              {t("login.or")}
+              <span
+                style={{
+                  flex: 1,
+                  height: 1,
+                  background: "var(--fn-border-primary)",
+                }}
+              />
+            </div>
+          )}
+
+          {showCreateLocal && (
+            <Button
+              size="large"
+              block
+              data-testid="login-create-local"
+              loading={localLoading}
+              onClick={() => void handleLocalAccount()}
+              style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
+            >
+              {t(
+                localAccountExists
+                  ? "login.signInLocalAccount"
+                  : "login.createLocalAccount",
+              )}
+            </Button>
+          )}
+
+          {providers.length > 0 && (
+            <>
+              {providers.map((provider) => (
+                <Button
+                  key={provider.kind}
+                  size="large"
+                  block
+                  icon={providerIcon(provider)}
+                  loading={ssoLoadingKind === provider.kind}
+                  onClick={() => void onSso(provider.kind)}
+                  style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
+                >
+                  {t("login.oidcWith", { name: providerLabel(provider, t) })}
+                </Button>
+              ))}
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

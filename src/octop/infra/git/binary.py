@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 
 MIN_GIT_VERSION = (2, 23, 0)
@@ -40,18 +41,25 @@ def _probe(path: str) -> tuple[int, int, int] | None:
     if not path or not os.path.isfile(path) or not os.access(path, os.X_OK):
         return None
     try:
-        result = subprocess.run(
-            [path, "--version"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
+        # A Windows Git launcher can leave a child holding the pipe open.
+        # Avoid communicate() waiting on inherited stdout/stderr after timeout.
+        with tempfile.TemporaryFile() as output:
+            result = subprocess.run(
+                [path, "--version"],
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            output.seek(0)
+            version = output.read(512).decode("utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired):
         return None
     if result.returncode != 0:
         return None
-    match = _VERSION_RE.search(result.stdout or "")
+    match = _VERSION_RE.search(version)
     if match is None:
         return None
     return tuple(int(part or 0) for part in match.groups())  # type: ignore[return-value]

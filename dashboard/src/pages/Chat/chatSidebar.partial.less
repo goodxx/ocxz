@@ -296,3 +296,51 @@
     background: color-mix(in srgb, var(--fn-color-brand) 20%, transparent);
   }
 }
+.projectHistory {
+  padding: 0 10px 20px;
+  min-width: 0;
+  overflow: visible;
+}
+.folderLabel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 14px 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fn-text-secondary);
+  min-height: 28px;
+  button:first-child {
+    margin-left: auto;
+  }
+}
+.folderRow {
+  display: flex;
+  align-items: center;
+  button:first-child {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font: inherit;
+    font-size: 14px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    padding: 9px 4px;
+    cursor: pointer;
+    span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+  button[aria-expanded="true"] svg:first-child {
+    transform: rotate(90deg);
+  }
+  &:hover {
+    background: rgba(69, 98, 81, 0.1);
+    border-radius: 8px;
+  }
+}

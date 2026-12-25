@@ -1,0 +1,9 @@
+id: xz-media
+version: 0.1.0
+name: 新媒体运营
+description: 宣传措辞初筛 · 口播时长估算
+author: 小筑
+kind: tool
+entry: main.py
+group: tools
+icon: "🎙️"

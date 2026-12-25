@@ -45,6 +45,7 @@ const models: ResolvedModel[] = [
 ];
 
 const baseProps = {
+  threadId: "existing",
   isMobile: false,
   isStreaming: false,
   canSend: false,
@@ -97,7 +98,7 @@ describe("ChatInputActionsRow plus menu", () => {
     });
   });
 
-  it("keeps approval, shortcuts, and attachments on the toolbar", () => {
+  it("keeps approval and attachments on the toolbar", () => {
     render(
       <MemoryRouter>
         <ChatInputActionsRow {...baseProps} />
@@ -110,7 +111,8 @@ describe("ChatInputActionsRow plus menu", () => {
       screen.getByLabelText("chat.conversationMode.picker"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("hitl-policy-picker")).toBeInTheDocument();
-    expect(screen.getByLabelText("快捷指令")).toBeInTheDocument();
+    expect(screen.queryByLabelText("快捷指令")).toBeNull();
+    expect(document.querySelector(".newChatBtn")).toBeNull();
     expect(screen.getByLabelText("Upload")).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Folder" })).toBeNull();
     expect(
@@ -122,6 +124,15 @@ describe("ChatInputActionsRow plus menu", () => {
     expect(screen.getByTestId("context-window-ring")).toBeInTheDocument();
   });
 
+  it("hides shortcuts and usage on a new chat", () => {
+    render(
+      <MemoryRouter>
+        <ChatInputActionsRow {...baseProps} threadId={null} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("context-window-ring")).toBeNull();
+    expect(screen.queryByLabelText("快捷指令")).toBeNull();
+  });
   it("hides context usage for a managed expert", () => {
     render(
       <MemoryRouter>
@@ -263,7 +274,7 @@ describe("ChatInputActionsRow plus menu", () => {
     expect(screen.getByLabelText("chat.expertPicker")).toBeInTheDocument();
   });
 
-  it("folds shortcut, upload, and polish into the plus menu when the composer is narrow", async () => {
+  it("folds upload, and polish into the plus menu when the composer is narrow", async () => {
     const rect = {
       x: 0,
       y: 0,
@@ -392,7 +403,8 @@ describe("ChatInputActionsRow plus menu", () => {
     );
 
     expect(screen.queryByTestId("hitl-policy-picker")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("快捷指令")).toBeInTheDocument();
+    expect(screen.queryByLabelText("快捷指令")).toBeNull();
+    expect(document.querySelector(".newChatBtn")).toBeNull();
   });
 
   it("opens a flyout beside the plus menu instead of a window drawer", async () => {

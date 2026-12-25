@@ -7,7 +7,7 @@ import type { StarProbe, StarResult } from "../shared/ipc-contract";
 import { resolveDashboardFile, resolveStaticPath } from "./protocol/static-handler";
 import { isApiPath } from "./protocol/stream-proxy";
 
-const ENDPOINT = "user/starred/TencentCloud/Octop";
+const ENDPOINT = "user/starred/goodxx/ocxz";
 const WEB = { kind: "web" } as const;
 type Run = (args: string[], timeout: number) => Promise<{ ok: boolean; stdout: string }>;
 

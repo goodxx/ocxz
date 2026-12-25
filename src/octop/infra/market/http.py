@@ -13,8 +13,8 @@ from urllib.request import Request, urlopen
 
 from octop.infra.market.errors import PortalMarketError
 
-DEFAULT_REMOTE_BASE = "https://download.octop.cloud"
-DEFAULT_PORTAL_BASE = "https://octop.cloud"
+DEFAULT_REMOTE_BASE = ""
+DEFAULT_PORTAL_BASE = ""
 
 FETCH_TIMEOUT_SECONDS = 8.0
 MAX_INDEX_BYTES = 1024 * 1024
@@ -63,7 +63,7 @@ def is_market_archive_url(url: str) -> bool:
     """
     parsed = urlparse(url.strip())
     allowed = urlparse(remote_base())
-    if parsed.scheme != allowed.scheme or parsed.hostname != allowed.hostname:
+    if not allowed.hostname or parsed.scheme != allowed.scheme or parsed.hostname != allowed.hostname:
         return False
     return allowed.port is None or parsed.port == allowed.port
 

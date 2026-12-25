@@ -69,7 +69,7 @@ import ModelConfigEmpty from "./components/ModelConfigEmpty";
 import AgentProfileDrawer from "../../components/AgentProfileDrawer";
 import { useExpertChatWelcome } from "./hooks/useExpertQuickCards";
 import { useSkills } from "../Agent/Skills/useSkills";
-import { useChatSubagents } from "./hooks/useChatSubagents";
+
 import {
   useAgent,
   selectEnabledExperts,
@@ -84,7 +84,7 @@ import {
   isSharedExpertViewer,
 } from "../../utils/sharedExpert";
 import { isRemoteShadowAgent } from "../../utils/remoteExpert";
-import { isTeamAgent, teamMemberChatOption } from "../../utils/teamAgent";
+import { isTeamAgent } from "../../utils/teamAgent";
 import ChatDockPanels from "./components/ChatDockPanels";
 import type { ChatDockAddTabHandlers } from "./components/ChatDockPanel";
 import { ChatFilePreviewProvider } from "./ChatFilePreviewContext";
@@ -296,12 +296,10 @@ function ChatPageInner() {
     void refreshAgents({ silent: true });
   }, [refreshAgents]);
 
-  const { quickCards: expertQuickCards, welcomeSuffix } =
-    useExpertChatWelcome(activeAgent);
-  const { skills: chatSkills } = useSkills(
-    chatSkillCatalogAgentId(resolvedAgentId, agentChatReady, agentsLoading),
+  const { welcomeSuffix } = useExpertChatWelcome(
+    isTeamChat ? activeAgent : null,
   );
-  const chatSubagents = useChatSubagents(
+  const { skills: chatSkills } = useSkills(
     chatSkillCatalogAgentId(resolvedAgentId, agentChatReady, agentsLoading),
   );
   const [turnRailVisible, setTurnRailVisible] = useState(false);
@@ -764,44 +762,6 @@ function ChatPageInner() {
     () => agents.map(projectChatAgentOption),
     [agents],
   );
-  // Subset for the chat-side *pickers* (`@` button popover, `@` mention menu).
-  // Only running experts — picking a stopped one would dispatch into an
-  // unloaded harness and silently fail.
-  // Bridge sessions: only peers on the same connection (local ask_agent
-  // cannot reach them; peer ask_agent cannot reach local experts).
-  const chatAgentOptionsPickable = useMemo(() => {
-    let list = selectEnabledExperts(agents, null, { pinActive: false }).filter(
-      (item) => !isTeamAgent(item),
-    );
-    if (activeAgent?.bridge && activeAgent.bridge_connection_id) {
-      const cid = activeAgent.bridge_connection_id;
-      list = list.filter(
-        (item) => item.bridge && item.bridge_connection_id === cid,
-      );
-    } else {
-      list = list.filter((item) => !item.bridge);
-    }
-    return list.map(projectChatAgentOption);
-  }, [agents, activeAgent?.bridge, activeAgent?.bridge_connection_id]);
-  const teamExpertOptions = useMemo(() => {
-    if (!isTeamChat) return chatAgentOptionsPickable;
-    const ids = new Set(activeAgent?.member_ids ?? []);
-    const listed = chatAgentOptions.filter((item) => ids.has(item.agent_id));
-    const seen = new Set(listed.map((item) => item.agent_id));
-    const extras = (activeAgent?.members ?? [])
-      .filter(
-        (member) => ids.has(member.agent_id) && !seen.has(member.agent_id),
-      )
-      .map(teamMemberChatOption);
-    return [...listed, ...extras];
-  }, [
-    isTeamChat,
-    activeAgent?.member_ids,
-    activeAgent?.members,
-    chatAgentOptions,
-    chatAgentOptionsPickable,
-  ]);
-
   const composerLookups = useMemo(
     () => ({
       skills: chatSkills,
@@ -1087,6 +1047,13 @@ function ChatPageInner() {
     clearQueued();
     startNewChat();
   }, [clearQueued, startNewChat]);
+
+  useEffect(() => {
+    if (location.state?.newConversation) {
+      navigate("/chat", { replace: true, state: {} });
+      handleNewChat();
+    }
+  }, [location.state, navigate, handleNewChat]);
 
   useEffect(() => {
     return chatStore.onSlashAction((ev) => {
@@ -1716,9 +1683,7 @@ function ChatPageInner() {
                 <WelcomeScreen
                   agentName={activeAgent?.name ?? null}
                   welcomeSuffix={welcomeSuffix}
-                  quickCards={expertQuickCards}
                   onPromptClick={handlePromptClick}
-                  hideMascot={isStreaming || liveSpeakers.length > 0}
                   isTeam={isTeamChat}
                 />
               ) : (
@@ -2189,11 +2154,8 @@ function ChatPageInner() {
                 isTeamChat ? undefined : handleKnowledgeBaseIdsChange
               }
               availableSkills={isTeamChat ? undefined : chatSkills}
-              availableAgents={chatAgentOptions}
-              availableExperts={
-                isTeamChat ? teamExpertOptions : chatAgentOptionsPickable
-              }
-              availableSubagents={isTeamChat ? undefined : chatSubagents}
+              availableExperts={[]}
+              availableSubagents={[]}
               agentId={resolvedAgentId}
               threadId={activeThreadId}
               managed={isManagedChat}

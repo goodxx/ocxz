@@ -1,3 +1,15 @@
+# 小筑 v0.0.0
+
+[小筑一期开发基线](docs/xiaozhu-phase1.md)以内部运营团队交付律师 GEO 网页和电子名片为首要目标。
+
+本仓库是小筑桌面测试版。已配置的 Windows 开发环境从仓库根目录运行 `start-ocxz.cmd`。个人数据默认保存在 `%USERPROFILE%\.ocxz`。本版本未开放在线更新，请勿使用上游安装器、镜像或 PyPI 包进行升级。
+
+[查看关联检查和修改记录](docs/xiaozhu-migration.md)
+
+## 上游项目资料
+
+以下保留原项目功能介绍、贡献者与许可信息供开发参考。涉及上游服务、命令和版本的描述不适用于小筑发行版。
+
 <p align="center">
   <img src="docs/assets/readme-banner-zh.png" alt="Octop Banner" width="600" />
 </p>
@@ -184,145 +196,6 @@ Octop 支持两个方向的 ACP 集成：
 
 规划会随社区发展动态调整，以上仅供参考。
 
-## 🚀 快速开始
-
-### 环境要求
-
-- **macOS / Linux / Windows**
-- 无需预先安装 Python — 安装脚本通过 [uv](https://docs.astral.sh/uv/) 在 `~/.octop/` 下创建隔离的 Python 3.12 虚拟环境
-- 现代多核 CPU，并预留数 GB 内存供进程与模型/Embedding 缓存使用；磁盘需容纳数据库、Agent 工作区与文档语料
-
-### 1. 安装
-
-**macOS / Linux** — 一键安装（推荐）：
-
-```bash
-curl -fsSL https://download.octop.cloud/octop/scripts/install.sh | bash
-```
-
-**Windows（PowerShell）**：
-
-```powershell
-irm https://download.octop.cloud/octop/scripts/install.ps1 | iex
-```
-
-**Windows（cmd）** — 下载后运行，或从已克隆的仓库执行：
-
-```bat
-curl -fsSL https://download.octop.cloud/octop/scripts/install.bat -o install.bat
-install.bat
-```
-
-安装完成后，请打开**新终端**，或重新加载 shell 配置：
-
-```bash
-source ~/.zshrc   # Zsh
-# 或
-source ~/.bashrc  # Bash
-```
-
-安装脚本会将 `octop` 加入 PATH（`~/.octop/bin`）。可选附加组件：
-
-```bash
-# 下载 Playwright Chromium 用于浏览器自动化（若系统已有 Chrome / Chromium 则会跳过）
-curl -fsSL https://download.octop.cloud/octop/scripts/install.sh | bash -s -- --extras browser
-```
-
-完整安装选项见 [scripts/README.md](scripts/README.md)（`--version`、`--from-source`、`--mirror` 及 Windows 参数）。
-
-**桌面客户端**（图形界面，无需终端）— 从 [GitHub Releases](https://github.com/TencentCloud/Octop/releases/latest) 下载对应平台的安装包：
-
-| 平台 | 制品 |
-|------|------|
-| Windows | `Octop-desktop-windows-amd64-<version>.exe`（64 位）/ `Octop-desktop-windows-arm64-<version>.exe`（ARM64）— NSIS 安装程序 |
-| macOS | `Octop-desktop-darwin-arm64-<version>.dmg`（Apple 芯片）/ `Octop-desktop-darwin-amd64-<version>.dmg`（Intel） |
-| Linux | `Octop-desktop-linux-amd64-<version>.tar.gz` / `Octop-desktop-linux-arm64-<version>.tar.gz` |
-| 飞牛 NAS（FnOS） | `Octop-fnos-docker-lite-<version>.fpk`（精简镜像）/ `Octop-fnos-docker-<version>.fpk`（完整版：桌面、OCR、本地向量）/ `Octop-fnos-native-amd64-<version>.fpk`（x86_64，无需 Docker）/ `Octop-fnos-native-arm64-<version>.fpk`（ARM64，无 Docker 时再用）— 通过应用中心安装 |
-
-桌面安装包只带 `browser`。桌面控制、OCR 和本地向量留在 Docker 镜像标签 `:<version>-full`。
-
-桌面客户端说明见 [desktop/README.md](desktop/README.md)，飞牛打包指南见 [fnos/README.md](fnos/README.md)。
-
-**备选 — PyPI**（若你已自行管理 Python 环境）：
-
-```bash
-pip install octop
-# 可选本地 ONNX Embedding 模型缓存（设置 → 模型 → 本地）：pip install "octop[local-embedding]"
-# 仅下载目录模型到 ~/.octop/embedding_models；不用于对话，也不接入 Memory。
-# 浏览器自动化依赖已内置 Playwright；Chromium 可通过安装脚本 --extras browser、
-# 控制台，或执行：python -m playwright install chromium
-```
-
-从源码用 uv 开发时：
-
-```bash
-uv sync --extra local-embedding
-```
-
-### 2. 初始化
-
-```bash
-octop init
-```
-
-交互式向导会在 `~/.octop/` 下创建 SQLite 数据库、JWT 密钥，并引导你设置首个管理员账号。
-
-### 3. 启动
-
-```bash
-# 前台运行（API + Web 控制台）
-octop run
-
-# 自定义主机与端口
-octop run --host 0.0.0.0 --port 8088
-
-# 注册为系统服务（systemd / launchd / Windows 服务）
-octop service start
-```
-
-打开 **http://127.0.0.1:8088**。Docker 若设置了合格的 `OCTOP_DEFAULT_PASSWORD`，首次启动会创建管理员（凭据写入 `/data/.octop/credential.txt`）；未设置或密码不合格则打开设置向导（向导口令在 `/data/.octop/octop-login.txt`）。交互式 `octop init` / 设置向导会让你自行设置密码（至少 8 位，且同时包含字母和数字）。
-
-### Docker（推荐用于生产部署）
-
-```bash
-# 构建并启动
-docker compose -f deploy/docker/docker-compose.yml up -d
-
-# 官方 GHCR 拉取失败时用国内源（不本地构建）
-docker compose -f deploy/docker/docker-compose.cn.yml up -d
-
-# 或手动构建
-bash deploy/docker/docker_build.sh
-docker run -d \
-  -p 8088:8088 \
-  -v octop-data:/data/.octop \
-  -e HOME=/data \
-  -e OCTOP_DEFAULT_PASSWORD="<自定义强密码，留空则进入设置向导>" \
-  octop:latest
-```
-
-打开 `http://localhost:8088`。`OCTOP_DEFAULT_PASSWORD` 合格时首次启动会创建管理员，并把凭据写入 `/data/.octop/credential.txt`。未设置或密码被策略拒绝时不自动建账号，打开页面走设置向导（向导口令在 `/data/.octop/octop-login.txt`）。可通过 `OCTOP_ADMIN_USERNAME` 覆盖用户名。
-
-共用 PostgreSQL、多副本的 Kubernetes 安装说明在 [deploy/helm/octop/README_CN.md](deploy/helm/octop/README_CN.md)。安装地址是 `oci://ghcr.io/tencentcloud/octop/charts/octop`。
-
-> **密码策略：** 至少 8 位，且同时包含字母和数字。
-
-| 变量 | 默认值 | 说明 |
-|------|--------|------|
-| `OCTOP_PORT` | `8088` | HTTP 监听端口 |
-| `OCTOP_DEFAULT_PASSWORD` | _(未设置)_ | 首次运行管理员密码（Docker 引导）。合格则建账号；未设置或不合格则走设置向导 |
-| `OCTOP_ADMIN_USERNAME` | `admin` | 首次运行管理员用户名 |
-| `OCTOP_DATA` | `~/.octop` | 宿主机数据目录（compose 挂载）。不设置则仍挂当前用户的 `~/.octop`，升级不用改配置、不用迁数据 |
-
-完整变量列表见 [`.env.example`](.env.example)。
-
-### 云端部署
-
-<p>
-  <a href="https://buy.cloud.tencent.com/lighthouse?blueprintType=APP_OS&blueprintOfficialId=lhbp-nxq7695q&regionId=1&zone=ap-guangzhou-6&bundleId=bundle_rs_mc_med2_01&loginSet=AUTO_PASSWORD&goodsNum=0&from=lh-console"><img alt="部署到轻量云" width="194" height="49" src="docs/assets/deploy-on-lighthouse.png" /></a><br>
-  <a href="https://buy.cloud.tencent.com/cvm?tab=custom&step=1&devPayMode=monthly&regionId=1&zoneId=100007&instanceType=SA9.64XLARGE1152&supportConfidentiality=false&platform=TencentOS&imageId=img-n3gxkolf&systemDiskType=CLOUD_HSSD&systemDiskSize=100&systemDiskBackupQuota=0&isBackup=false&backupDiskType=ALL&backupDiskCustomizeValue=&backupQuotaSegment=1&backupQuota=1&wanIp=0&loginSet=BIND_SSH_KEY&tags=null&templateCreateMode=createLt"><img alt="部署到 CVM" width="194" height="49" src="docs/assets/deploy-on-cvm.png" /></a>
-</p>
-
 ## 📑 目录
 
 - [亮点](#-亮点)
@@ -348,29 +221,6 @@ docker run -d \
   - [相关项目](#-相关项目)
   - [社区](#-社区)
   - [许可证](#-许可证)
-
-## 📦 安装方式
-
-| 方式 | 平台 | 说明 |
-|------|------|------|
-| 远程一键安装 | macOS / Linux | `curl …/octop/install.sh \| bash` |
-| 远程一键安装 | Windows | `irm …/octop/install.ps1 \| iex` 或 `install.bat` |
-| 本地脚本 | macOS / Linux | `bash scripts/install.sh` |
-| 本地脚本 | Windows | `scripts\install.bat` 或 `install.ps1` |
-| PyPI | 全平台 | `pip install octop`（可选 extras 如 `local-embedding`） |
-| Docker | 全平台 | `deploy/docker/docker-compose.yml`；国内镜像 `deploy/docker/docker-compose.cn.yml` |
-
-所有安装脚本均在 `~/.octop/venv` 创建隔离环境，并通过 `~/.octop/bin/octop` 包装 CLI，不会影响系统 Python。
-
-### 升级
-
-`octop update` 只替换 wheel / 二进制，你的 `~/.octop/` 数据库、工作区、密钥与 `config.json` 均会保留：
-
-```bash
-octop update          # 获取并安装最新版 Octop，若已注册系统服务则自动重启
-```
-
-数据库结构会在下次启动时自动迁移；仅当设置向导提示需要迁移时才运行 `octop init`。跨版本升级前请务必先备份（`octop backup`）。
 
 ## ⚙️ 配置
 

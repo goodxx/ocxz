@@ -452,10 +452,6 @@ class OctopServer:
                 raise ValueError(
                     "Cannot migrate history v2 without its original control-plane database"
                 )
-            self._started = True
-            self._emit_wizard_password(user_count=0)
-            logger.info("control-plane database deferred until setup wizard chooses a backend")
-            return
 
         await self._open_control_plane(config)
         self._started = True

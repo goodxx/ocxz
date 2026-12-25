@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Octop installer (macOS / Linux)
-# Usage: bash scripts/install.sh                 # install from PyPI (default)
+# Usage: bash scripts/install.sh                 # install from source
 #    or: bash scripts/install.sh --from-source   # install from a local checkout
 #    or: curl -fsSL <url>/install.sh | bash      # remote install
 #
-# Installs Octop into ~/.octop and uses uv to manage the Python environment.
+# Installs Octop into ~/.ocxz and uses uv to manage the Python environment.
 # Python does not need to be installed first; uv handles that.
 # After install, octop is linked into a directory already on PATH (such as
 # /usr/local/bin) so the current terminal can run it without sourcing a profile.
 set -euo pipefail
 
 # ── Defaults ──────────────────────────────────────────────────────────────────
-OCTOP_HOME="${OCTOP_HOME:-$HOME/.octop}"
+OCTOP_HOME="${OCTOP_HOME:-$HOME/.ocxz}"
 OCTOP_VENV="$OCTOP_HOME/venv"
 OCTOP_BIN="$OCTOP_HOME/bin"
 PYTHON_VERSION="3.12"
-OCTOP_REPO="${OCTOP_REPO:-https://github.com/TencentCloud/Octop.git}"
-_OCTOP_REPO_BASE="${OCTOP_REPO%/*}"
+OCTOP_REPO="${OCTOP_REPO:-https://github.com/goodxx/ocxz.git}"
+_OCTOP_REPO_BASE="https://github.com/TencentCloud"
 HARNESS_AGENT_REPO="${HARNESS_AGENT_REPO:-${_OCTOP_REPO_BASE}/octop-harness.git}"
 HARNESS_GATEWAY_REPO="${HARNESS_GATEWAY_REPO:-${_OCTOP_REPO_BASE}/octop-gateway.git}"
 HARNESS_BROWSER_REPO="${HARNESS_BROWSER_REPO:-${_OCTOP_REPO_BASE}/octop-browser.git}"
@@ -34,7 +34,7 @@ else
 fi
 
 VERSION=""
-FROM_SOURCE=false
+FROM_SOURCE=true
 EXTRAS=""
 PYPI_MIRROR=""
 
@@ -67,7 +67,7 @@ while [[ $# -gt 0 ]]; do
             fi
             shift ;;
         --from-pypi|--pypi)
-            FROM_SOURCE=false
+            echo "PyPI installation disabled." >&2; exit 1
             SOURCE_DIR=""
             shift ;;
         --extras)
@@ -83,7 +83,7 @@ Usage: bash install.sh [OPTIONS]
 Options:
   --version <VER>       Install a specific version (e.g. 0.1.0) [PyPI only]
   --from-source [DIR]   Install from source; clones the git repo if DIR is omitted
-  --from-pypi           Install from PyPI (default)
+  --from-pypi           Disabled for this local build
   --extras <EXTRAS>     Extra optional components (e.g. desktop, browser)
   --mirror <URL>        Use a specific PyPI mirror (e.g. https://mirrors.cloud.tencent.com/pypi/simple)
   -h, --help            Show this help
@@ -94,7 +94,7 @@ Note: Playwright Chromium is not downloaded by default. Pass
   even with --extras browser.
 
 Environment variables:
-  OCTOP_HOME              Install directory (default: ~/.octop)
+  OCTOP_HOME              Install directory (default: ~/.ocxz)
   OCTOP_PYPI_MIRROR       PyPI mirror URL (same as --mirror)
   OCTOP_REPO              Git URL to clone (used by --from-source with no local dir)
   HARNESS_AGENT_REPO      octop-harness repo (derived from OCTOP_REPO by default)
@@ -104,7 +104,7 @@ Environment variables:
   PLAYWRIGHT_INSTALL_TIMEOUT  Per-mirror download timeout in seconds (default 600)
 
 Details:
-  Everything is installed into an isolated virtualenv (~/.octop/venv), so the
+  Everything is installed into an isolated virtualenv (~/.ocxz/venv), so the
   system Python is untouched. Playwright Chromium is opt-in (--extras browser):
   1. Playwright Chromium browser (skipped if a system browser exists)
   2. System libraries (Linux: apt/dnf/yum/pacman/zypper; only needed for Chromium)
@@ -643,13 +643,13 @@ _verify_install() {
 
 _clone_source_workspace() {
     local workdir="$1"
-    command -v git &>/dev/null || die "git is required to clone the repos. Install git or use --from-pypi."
+    command -v git &>/dev/null || die "git is required to clone the repos. Install git."
     mkdir -p "$workdir"
     info "Cloning octop-harness / octop-gateway / Octop sources..."
     git clone --depth 1 "$HARNESS_AGENT_REPO" "$workdir/octop-harness"
     git clone --depth 1 "$HARNESS_GATEWAY_REPO" "$workdir/octop-gateway"
     git clone --depth 1 "$HARNESS_BROWSER_REPO" "$workdir/octop-browser"
-    git clone --depth 1 "$OCTOP_REPO" "$workdir/orca"
+    git clone --depth 1 --branch xiaozhu-dev "$OCTOP_REPO" "$workdir/orca"
 }
 
 if [ "$FROM_SOURCE" = true ]; then
@@ -951,7 +951,7 @@ cat > "$OCTOP_BIN/octop" << 'WRAPPER'
 # Octop CLI wrapper. Delegates to the uv-managed environment.
 set -euo pipefail
 
-OCTOP_HOME="${OCTOP_HOME:-$HOME/.octop}"
+OCTOP_HOME="${OCTOP_HOME:-$HOME/.ocxz}"
 REAL_BIN="$OCTOP_HOME/venv/bin/octop"
 
 if [ ! -x "$REAL_BIN" ]; then
@@ -1053,8 +1053,8 @@ add_to_profile() {
     if [ -f "$profile" ] && grep -qF "$OCTOP_BIN" "$profile" 2>/dev/null; then
         return 0
     fi
-    # Also accept the older marker that only mentions .octop/bin.
-    if [ -f "$profile" ] && grep -qF '.octop/bin' "$profile" 2>/dev/null; then
+    # Also accept the older marker that only mentions .ocxz/bin.
+    if [ -f "$profile" ] && grep -qF '.ocxz/bin' "$profile" 2>/dev/null; then
         return 0
     fi
     if [ -f "$profile" ] || [ "$create" = "create" ]; then

@@ -411,3 +411,46 @@
     transition: none !important;
   }
 }
+
+.minimalNavBody {
+  height: auto;
+  flex: 0 0 auto;
+}
+.minimalRecordsPane {
+  flex: none;
+  overflow: visible;
+}
+.legalNav {
+  display: grid;
+  gap: 4px;
+  padding: 6px 12px 14px;
+  button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    color: var(--fn-text-primary);
+    font: inherit;
+    font-size: 14px;
+    min-height: 40px;
+    border: 0;
+    border-radius: 10px;
+    padding: 9px 12px;
+    cursor: pointer;
+    text-align: left;
+  }
+  button:hover {
+    background: rgba(69, 98, 81, 0.12);
+  }
+  button[aria-current="page"] {
+    background: #456251;
+    color: white;
+  }
+  &[data-compact="true"] {
+    padding-inline: 5px;
+    button {
+      justify-content: center;
+      padding: 6px;
+    }
+  }
+}

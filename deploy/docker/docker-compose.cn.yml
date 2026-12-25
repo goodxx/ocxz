@@ -1,9 +1,9 @@
 # =============================================================================
 # Octop — Docker Compose (China image mirror)
 #
-# Does not build locally. Use this when ghcr.io/tencentcloud/octop cannot be
+# Does not build locally. Use this when ghcr.io/goodxx/ocxz cannot be
 # pulled. The image comes from the NJU GHCR mirror:
-# ghcr.nju.edu.cn/tencentcloud/octop:latest
+# ghcr.nju.edu.cn/goodxx/ocxz:latest
 #
 # From the repository root:
 #   docker compose -f deploy/docker/docker-compose.cn.yml up -d
@@ -17,7 +17,7 @@
 
 services:
   octop:
-    image: ghcr.nju.edu.cn/tencentcloud/octop:latest
+    image: ghcr.nju.edu.cn/goodxx/ocxz:latest
     container_name: octop
     restart: unless-stopped
     ulimits:

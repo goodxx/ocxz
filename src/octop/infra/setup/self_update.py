@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import Any
 
 from octop.i18n import lookup, tr
-from octop.infra.desktop import desktop_shell_enabled
 from octop.infra.errors import ErrorCode, OctopError
 from octop.infra.utils.child_output import decode_child_output
 from octop.infra.utils.locale import DEFAULT_LOCALE
@@ -143,30 +142,9 @@ def find_uv_executable() -> str:
 
 
 def get_local_version() -> str:
-    try:
-        import importlib
-        from importlib.metadata import version
+    from octop import __version__
 
-        # pip/uv can replace dist-info while this process is still running.
-        importlib.invalidate_caches()
-
-        target = green_packages_dir()
-        fpk_target = os.environ.get("OCTOP_FPK_SITE_PACKAGES", "").strip()
-        if target is not None or fpk_target:
-            found = get_version_in_dir(sys.executable, str(target or fpk_target))
-            if found:
-                return found
-            # Desktop dev shell: the runtime points the green target at an empty
-            # ``packages/`` because octop comes from the editable venv instead.
-            # Report the install we are actually running rather than claiming an
-            # unknown ``0.0.0``; a real green install with a broken target still
-            # has no editable metadata and keeps ``0.0.0`` below.
-            if get_editable_path() is not None:
-                return version(_PACKAGE_NAME)
-            return "0.0.0"
-        return version(_PACKAGE_NAME)
-    except Exception:
-        return "0.0.0"
+    return __version__
 
 
 @dataclass
@@ -264,36 +242,8 @@ def _description_for_version(
 
 
 def fetch_pypi_info(timeout: int = 10) -> PyPIInfo | None:
-    """Fetch version and long description from the PyPI JSON API.
-
-    ``version`` is the newest release including pre-releases. ``latest_stable``
-    is the newest non-pre-release (None when the index only has pre-releases).
-    Returns None on any network or parse failure.
-    """
-    try:
-        data = _load_pypi_json(_PYPI_URL, timeout)
-        info = data["info"]
-        versions = _usable_release_versions(data)
-        info_version = str(info["version"])
-        if info_version and info_version not in versions:
-            versions.append(info_version)
-        latest_any, latest_stable = pick_latest_versions(versions)
-        if latest_any is None:
-            latest_any = info_version
-            latest_stable = info_version if not is_prerelease(info_version) else None
-        raw_description = info.get("description")
-        description = raw_description if isinstance(raw_description, str) else None
-        if latest_any and latest_any != info_version:
-            description = _description_for_version(latest_any, description, timeout)
-        return PyPIInfo(
-            version=latest_any,
-            latest_stable=latest_stable,
-            description=description,
-            source="pypi.org",
-        )
-    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError) as exc:
-        logger.warning("failed to fetch PyPI info: %s", exc)
-        return None
+    """This distribution is not published on the upstream package index."""
+    return None
 
 
 def parse_changelog_for_version(description: str | None, version: str) -> str | None:
@@ -1019,50 +969,7 @@ def run_upgrade(
     version: str | None = None,
     locale: str = DEFAULT_LOCALE,
 ) -> UpgradeResult:
-    # Desktop-hosted sidecars must never mutate OCTOP_GREEN_PACKAGES: the shell
-    # owns the runtime and upgrades it atomically with the shell release.
-    if desktop_shell_enabled():
-        return UpgradeResult(success=False, error="updates are managed by the desktop shell")
-    try:
-        validate_upgrade_target(version, get_local_version())
-    except OctopError as exc:
-        return UpgradeResult(success=False, error=exc.localized_message(locale))
-    # Cache this running updater's locale bundles before installation replaces
-    # its package resources, so result messages use the matching translations.
-    lookup("update.completed", locale)
-    # [FPK] FnOS FPK 部署：launcher 通过 PYTHONPATH 从应用中心托管的打包
-    # site-packages 加载 octop，在线安装到系统 Python 永远不会被加载（重启
-    # 无效）。launcher 导出 OCTOP_FPK_SITE_PACKAGES 指向该打包目录，升级即
-    # 安装到此目录并提示重启服务生效——升级真正可用，而非禁止升级。
-    _fpk_site = os.environ.get("OCTOP_FPK_SITE_PACKAGES", "").strip()
-    if _fpk_site:
-        return _run_fpk_upgrade(
-            _fpk_site,
-            verbose=verbose,
-            allow_prerelease=allow_prerelease,
-            version=version,
-            locale=locale,
-        )
-
-    # Windows keeps the running octop.exe locked (os error 32), so pip / uv
-    # cannot rewrite the console script. Renaming it is still allowed, so move
-    # the launchers aside first and restore them if the upgrade fails.
-    stashed = stash_console_scripts(resolve_venv_python())
-    try:
-        result = _run_managed_upgrade(
-            verbose=verbose,
-            allow_prerelease=allow_prerelease,
-            version=version,
-            locale=locale,
-        )
-    except BaseException:
-        restore_console_scripts(stashed)
-        raise
-    if result.success:
-        discard_console_script_stashes(stashed)
-    else:
-        restore_console_scripts(stashed)
-    return result
+    return UpgradeResult(success=False, error="小筑内部测试版未开放在线升级")
 
 
 def _run_managed_upgrade(

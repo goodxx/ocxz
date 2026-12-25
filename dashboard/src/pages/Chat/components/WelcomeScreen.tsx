@@ -1,23 +1,5 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWelcomeQuickCardsLayout } from "../hooks/useWelcomeQuickCardsLayout";
-import WelcomeQuickCards, { WelcomeQuickCardProbe } from "./WelcomeQuickCards";
 import styles from "../index.module.less";
-
-// Animated WebP keeps alpha on Safari; VP9 WebM alpha is unreliable there.
-const MASCOT_PEEK = "/octop-mascot-peek.webp";
-const MASCOT_TYPE = "/octop-mascot-type.webp";
-const MASCOT_IMAGES = [MASCOT_PEEK, MASCOT_TYPE];
-
-function getRandomMascot(current?: string): string {
-  if (MASCOT_IMAGES.length <= 1) return MASCOT_IMAGES[0];
-  let next = current;
-  // Avoid picking the same image twice in a row.
-  while (next === current) {
-    next = MASCOT_IMAGES[Math.floor(Math.random() * MASCOT_IMAGES.length)];
-  }
-  return next as string;
-}
 
 export interface WelcomeQuickCard {
   title: string;
@@ -33,8 +15,6 @@ interface WelcomeScreenProps {
   onPromptClick: (text: string, options?: { prefill?: boolean }) => void;
   agentName?: string | null;
   welcomeSuffix?: string | null;
-  quickCards: WelcomeQuickCard[];
-  hideMascot?: boolean;
   isTeam?: boolean;
 }
 
@@ -42,95 +22,63 @@ export default function WelcomeScreen({
   onPromptClick,
   agentName,
   welcomeSuffix,
-  quickCards,
-  hideMascot = false,
+
   isTeam = false,
 }: WelcomeScreenProps) {
   const { t } = useTranslation();
-  const [mascotSrc, setMascotSrc] = useState(MASCOT_PEEK);
-  const {
-    welcomeRef,
-    headingRef,
-    sectionTitleRef,
-    probeRef,
-    expanded,
-    setExpanded,
-    cards,
-    showToggle,
-    autoHideMascot,
-  } = useWelcomeQuickCardsLayout(quickCards);
-
-  const handleMascotClick = () => {
-    setMascotSrc((prev) => getRandomMascot(prev));
-  };
-
-  const showMascot = !hideMascot && !autoHideMascot;
-
+  const actions = [
+    [
+      "合同审查",
+      "识别风险与缺失条款",
+      "请审查我提供的合同，按风险等级列出涉及条款、缺失内容及修改建议。合同材料：",
+    ],
+    [
+      "案例检索",
+      "梳理争议焦点与关键词",
+      "请根据以下案情提炼争议焦点和检索关键词，仅引用有可核验来源的案例。案情：",
+    ],
+    [
+      "整理资料",
+      "上传并管理案件资料",
+      "请按时间、当事人、证据来源整理以下案件资料，并标出待补充材料：",
+    ],
+    [
+      "办案 Skill",
+      "使用标准化工作流程",
+      "请梳理以下案件的办理流程、关键期限和材料清单：",
+    ],
+  ];
   return (
-    <div className={styles.welcome} ref={welcomeRef}>
+    <div className={styles.welcome}>
       <div className={styles.welcomeInner}>
-        <div className={styles.welcomeHeading} ref={headingRef}>
-          {showMascot && (
-            <img
-              className={styles.welcomeMascot}
-              src={mascotSrc}
-              alt=""
-              draggable={false}
-              onClick={handleMascotClick}
-              role="button"
-              tabIndex={0}
-              title={t("chatWelcome.mascotSwitchHint")}
-              aria-label="Octop mascot"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleMascotClick();
-                }
-              }}
-            />
-          )}
+        <div className={styles.welcomeHeading}>
           <h1 className={styles.welcomeTitle}>
             {isTeam
               ? t("chatWelcome.teamHeading", {
-                  name: agentName?.trim() || t("chatWelcome.teamNameFallback"),
+                  name: agentName || t("chatWelcome.teamNameFallback"),
                 })
-              : t("chatWelcome.greeting")}
+              : "你好，我是小筑"}
           </h1>
           <p className={styles.welcomeSubtitle}>
-            {isTeam ? (
-              <span className={styles.welcomeSubtitleText}>
-                {welcomeSuffix ?? t("chatWelcome.descriptionWithTeamSuffix")}
-              </span>
-            ) : agentName ? (
-              <>
-                <span className={styles.welcomeAgentLine}>
-                  <span className={styles.welcomeAgentMention}>
-                    @{agentName}
-                  </span>
-                </span>
-                <span className={styles.welcomeSubtitleText}>
-                  {welcomeSuffix ?? t("chatWelcome.descriptionWithAgentSuffix")}
-                </span>
-              </>
-            ) : (
-              t("chatWelcome.description")
-            )}
+            {(isTeam && welcomeSuffix) ||
+              "我可以协助你处理文件、审查合同、检索案例和运行办案 Skill。"}
           </p>
+          {!isTeam && (
+            <div className={styles.legalActions}>
+              {actions.map(([title, hint, prompt]) => (
+                <button
+                  type="button"
+                  key={title}
+                  onClick={() => onPromptClick(prompt, { prefill: true })}
+                >
+                  <strong>{title}</strong>
+                  <span>{hint}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-
-        {quickCards.length > 0 && (
-          <WelcomeQuickCards
-            cards={cards}
-            showToggle={showToggle}
-            expanded={expanded}
-            onToggle={() => setExpanded((prev) => !prev)}
-            onPromptClick={onPromptClick}
-            sectionTitleRef={sectionTitleRef}
-          />
-        )}
       </div>
-
-      {quickCards.length > 0 && <WelcomeQuickCardProbe probeRef={probeRef} />}
     </div>
   );
 }

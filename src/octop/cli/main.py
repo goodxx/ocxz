@@ -40,9 +40,9 @@ def _ensure_utf8_stdio(
 
 def _get_version() -> str:
     try:
-        from importlib.metadata import version as pkg_version
+        from octop import __version__
 
-        return pkg_version("octop")
+        return __version__
     except Exception:
         return "unknown"
 

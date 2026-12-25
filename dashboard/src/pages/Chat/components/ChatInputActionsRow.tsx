@@ -4,11 +4,9 @@ import { useNavigate } from "react-router-dom";
 import {
   Send,
   Square,
-  MessageSquarePlus,
   Paperclip,
   FileUp,
   FolderUp,
-  Zap,
   Link2,
   Sparkles,
   Wand2,
@@ -62,11 +60,9 @@ import {
 import HitlPolicyPicker from "./HitlPolicyPicker";
 import { SessionModeMenu, sessionModeIcon } from "./SessionModeMenu";
 import ManagedApprovalPicker from "./ManagedApprovalPicker";
-import SlashCommandMenu from "./SlashCommandMenu";
 import type { SlashMenuGroup } from "../../../utils/slashCategories";
 import type { SlashMenuItem } from "../hooks/useSlashMentionInput";
 import type { HitlSessionPolicy } from "../utils/hitlSessionPolicy";
-import { SHORTCUT_ICON_TONE_CLASS } from "../utils/slashShortcutStyles";
 import { isSttAvailable } from "../../../hooks/useVoiceInput";
 import { parseSkillSlugsInText } from "../utils/skillSlash";
 import { useSkillDisplayName } from "../../Agent/Skills/skillDisplayNames";
@@ -85,10 +81,9 @@ type CompactPickerKey =
   | "skill"
   | "expert"
   | "subagent"
-  | "shortcut"
   | "upload";
 
-type ToolbarPickerKey = Exclude<CompactPickerKey, "shortcut" | "upload">;
+type ToolbarPickerKey = Exclude<CompactPickerKey, "upload">;
 
 function resolveModelLogo(model: {
   provider_name: string;
@@ -260,13 +255,9 @@ export default function ChatInputActionsRow({
   onInsertExpertMention,
   availableSubagents,
   onInsertSubagentMention,
-  slashPickerGroups,
-  slashMenuItems,
-  onSlashShortcutSelect,
   managed = false,
   onFileSelect,
   onFolderSelect,
-  onNewChat,
   onPolish,
   onToggleVoice,
   onCancel,
@@ -297,7 +288,6 @@ export default function ChatInputActionsRow({
   );
   const [preferredBusy, setPreferredBusy] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
-  const [shortcutOpen, setShortcutOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [reasoningModelRef, setReasoningModelRef] = useState<string | null>(
     null,
@@ -501,7 +491,6 @@ export default function ChatInputActionsRow({
     skill: t("chat.skillPicker"),
     expert: t("chat.expertPicker"),
     subagent: t("chat.subagentPicker"),
-    shortcut: t("shortcut.title", "快捷指令"),
     upload: t("upload.action", "Upload"),
   };
 
@@ -825,39 +814,6 @@ export default function ChatInputActionsRow({
     </div>
   );
 
-  const shortcutMenu = (
-    <div className={styles.shortcutPickerPanel}>
-      <div className={styles.skillPickerList}>
-        <SlashCommandMenu
-          groups={slashPickerGroups}
-          flatItems={slashMenuItems}
-          activeIndex={-1}
-          disabled={isStreaming || disabled}
-          variant="popover"
-          itemsGridClassName={styles.slashMenuGrid}
-          itemClassName={styles.slashPickerItem}
-          activeClassName=""
-          categoryClassName={styles.slashMenuCategory}
-          labelClassName={styles.skillPickerText}
-          nameClassName={styles.skillPickerName}
-          cmdClassName={styles.skillPickerDesc}
-          iconWrapClassName={(tone) =>
-            cx(
-              styles.shortcutPickerIcon,
-              SHORTCUT_ICON_TONE_CLASS[tone] ?? styles.shortcutPickerIconBlue,
-            )
-          }
-          onSelect={(command) => {
-            setShortcutOpen(false);
-            closePlusMenu();
-            onSlashShortcutSelect(command);
-          }}
-          onHover={() => undefined}
-        />
-      </div>
-    </div>
-  );
-
   const ModeIcon = showManagedModes
     ? sessionModeIcon(sessionMode)
     : conversationModeIcon(conversationMode);
@@ -1015,24 +971,6 @@ export default function ChatInputActionsRow({
               count={mentionedSubagents.length}
               className={styles.mobileOverflowItemCountSubagent}
             />
-          </span>
-          <span className={styles.mobileOverflowItemMeta}>
-            <ChevronRight size={16} />
-          </span>
-        </button>
-      )}
-      {useCompactControls && !managed && (
-        <button
-          type="button"
-          className={cx(
-            styles.mobileOverflowItem,
-            compactPicker === "shortcut" && styles.mobileOverflowItemActive,
-          )}
-          onClick={() => openCompactPicker("shortcut")}
-        >
-          <span className={styles.mobileOverflowItemMain}>
-            <Zap size={16} />
-            <span>{t("shortcut.title", "快捷指令")}</span>
           </span>
           <span className={styles.mobileOverflowItemMeta}>
             <ChevronRight size={16} />
@@ -1246,8 +1184,6 @@ export default function ChatInputActionsRow({
             remoteManaged={remoteManaged}
           />
         );
-      case "shortcut":
-        return shortcutMenu;
       case "upload":
         return renderUploadMenu(closePlusMenu);
       default:
@@ -1292,8 +1228,6 @@ export default function ChatInputActionsRow({
           return <GraduationCap size={16} />;
         case "subagent":
           return <Bot size={16} />;
-        case "shortcut":
-          return <Zap size={16} />;
         case "upload":
           return <Paperclip size={16} />;
       }
@@ -1404,29 +1338,6 @@ export default function ChatInputActionsRow({
             disabledHint={settingsLockedHint}
           />
         ) : null}
-        {!useCompactControls && !managed && (
-          <Popover
-            trigger="click"
-            placement="topLeft"
-            open={shortcutOpen}
-            onOpenChange={setShortcutOpen}
-            overlayClassName={styles.skillPickerPopover}
-            content={shortcutMenu}
-          >
-            <Tooltip
-              title={t("shortcut.title", "快捷指令")}
-              mouseEnterDelay={0.4}
-            >
-              <button
-                className={styles.secondaryBtn}
-                type="button"
-                aria-label={t("shortcut.title", "快捷指令")}
-              >
-                <Zap size={18} strokeWidth={1.5} />
-              </button>
-            </Tooltip>
-          </Popover>
-        )}
         {!useCompactControls && (
           <Popover
             trigger="click"
@@ -1472,7 +1383,7 @@ export default function ChatInputActionsRow({
         </p>
       ) : null}
       <div className={styles.inputActions}>
-        {!managed && (
+        {!managed && !!threadId && (
           <ContextWindowRing
             usedTokens={contextUsedTokens}
             usageEstimated={contextUsedTokens == null}
@@ -1486,28 +1397,8 @@ export default function ChatInputActionsRow({
             compactDisabled={isStreaming || disabled}
           />
         )}
-        {/* Desktop: dedicated newChatBtn; mobile: replace polish with new-chat */}
-        {useCompactControls ? (
-          <Tooltip title={t("chatWelcome.newChat")} mouseEnterDelay={0.4}>
-            <button
-              className={styles.newChatBtn}
-              onClick={onNewChat}
-              type="button"
-            >
-              <MessageSquarePlus size={15} strokeWidth={1.6} />
-            </button>
-          </Tooltip>
-        ) : (
+        {!useCompactControls && (
           <>
-            <Tooltip title={t("chatWelcome.newChat")} mouseEnterDelay={0.4}>
-              <button
-                className={styles.newChatBtn}
-                onClick={onNewChat}
-                type="button"
-              >
-                <MessageSquarePlus size={15} strokeWidth={1.6} />
-              </button>
-            </Tooltip>
             <Tooltip title={t("chat.polish.tooltip")} mouseEnterDelay={0.4}>
               <button
                 className={styles.secondaryBtn}

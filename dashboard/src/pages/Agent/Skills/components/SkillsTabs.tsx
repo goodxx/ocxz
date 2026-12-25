@@ -25,7 +25,7 @@ type SkillsTab = "custom" | "builtin" | "skillhub" | "packages";
 const SKILL_TABS: { key: SkillsTab; labelKey: string }[] = [
   { key: "custom", labelKey: "skills.customizedSkills" },
   { key: "builtin", labelKey: "skills.builtinSkills" },
-  { key: "skillhub", labelKey: "skills.tencentSkillHub" },
+
   { key: "packages", labelKey: "skills.skillPackages" },
 ];
 

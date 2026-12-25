@@ -22,7 +22,6 @@ import { useTranslation } from "react-i18next";
 import PageShell from "../../../layouts/PageShell";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { useUserRole } from "../../../hooks/useUserRole";
-import { useAgent } from "../../../context/AgentContext";
 import { useTheme } from "../../../context/ThemeContext";
 import { brandPrimary } from "../../../styles/themePalettes";
 import { message } from "../../../utils/antdMessage";
@@ -65,7 +64,6 @@ export default function TokenUsagePage() {
   const isMobile = useIsMobile();
   const userRole = useUserRole();
   const isAdmin = userRole === "admin";
-  const { agents: liveAgents } = useAgent();
   const { mode, palette, customColor } = useTheme();
   const isDark = mode === "dark";
   const brandColor = brandPrimary(palette, isDark, customColor);
@@ -77,7 +75,6 @@ export default function TokenUsagePage() {
   );
   const [customRange, setCustomRange] = useState<[Dayjs, Dayjs] | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<UsageSourceFilter>("all");
   const [splitBy, setSplitBy] = useState<UsageSplitBy>("model");
@@ -134,7 +131,6 @@ export default function TokenUsagePage() {
       isAdmin,
       window: windowParam,
       userId: isAdmin ? selectedUserId : null,
-      agentId: selectedAgentId,
       source: sourceFilter,
       model: selectedModel,
     }),
@@ -142,7 +138,6 @@ export default function TokenUsagePage() {
       isAdmin,
       windowParam,
       selectedUserId,
-      selectedAgentId,
       sourceFilter,
       selectedModel,
     ],
@@ -252,34 +247,6 @@ export default function TokenUsagePage() {
       setExporting(false);
     }
   }, [scope, windowParam, t]);
-
-  // Merge live agents + deleted snapshot agents from overview filter_options
-  const agentOptions = useMemo(() => {
-    const map = new Map<string, { label: string; deleted: boolean }>();
-    for (const a of liveAgents) {
-      map.set(a.agent_id, { label: a.name || a.agent_id, deleted: false });
-    }
-    for (const opt of overviewData?.filter_options.agents ?? []) {
-      if (!map.has(opt.id)) {
-        map.set(opt.id, { label: opt.name || opt.id, deleted: opt.deleted });
-      }
-    }
-    return [
-      { value: "__all__", label: t("tokenUsage.allExperts") },
-      ...Array.from(map.entries())
-        .sort(
-          (a, b) =>
-            Number(a[1].deleted) - Number(b[1].deleted) ||
-            a[1].label.localeCompare(b[1].label),
-        )
-        .map(([id, info]) => ({
-          value: id,
-          label: info.deleted
-            ? `${info.label} (${t("tokenUsage.studio.deletedBadge")})`
-            : info.label,
-        })),
-    ];
-  }, [liveAgents, overviewData?.filter_options.agents, t]);
 
   const modelOptions = useMemo(() => {
     const models = overviewData?.filter_options.models ?? [];
@@ -428,16 +395,7 @@ export default function TokenUsagePage() {
                   />
                 )}
 
-                <Select
-                  className={styles.filterSelect}
-                  value={selectedAgentId ?? "__all__"}
-                  options={agentOptions}
-                  showSearch
-                  optionFilterProp="label"
-                  onChange={(v) =>
-                    setSelectedAgentId(v === "__all__" ? null : v)
-                  }
-                />
+                
 
                 {activeTab !== "context" && (
                   <Select

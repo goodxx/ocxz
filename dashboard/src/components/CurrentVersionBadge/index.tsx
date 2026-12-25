@@ -1,8 +1,9 @@
+import { PRODUCT_VERSION } from "../../product";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Tooltip } from "antd";
 import cx from "classnames";
-import { useUpdateStatus } from "../../hooks/useUpdateStatus";
+
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { userCan } from "../../utils/permissions";
 import styles from "./index.module.less";
@@ -17,11 +18,7 @@ export default function CurrentVersionBadge({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const user = useCurrentUser();
-  const { status } = useUpdateStatus();
-
-  const version = status?.current_version;
-  if (!version) return null;
-
+  const version = PRODUCT_VERSION;
   const canUpdate = userCan(user, "update");
   const tooltip = canUpdate
     ? t("header.currentVersionAdmin", { version })

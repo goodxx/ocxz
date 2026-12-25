@@ -198,18 +198,7 @@ async def update_status(
     _: Any = Depends(current_user),
     server: Any = Depends(get_server),
 ) -> dict[str, Any]:
-    """Return last check result; re-probe PyPI when the server cache TTL expires."""
-    if desktop_shell_enabled():
-        return _desktop_shell_status()
-    stable_only = _read_stable_only(server)
-    cached = get_cached_status()
-    if cached is not None:
-        return await asyncio.to_thread(_auto_status, cached, stable_only=stable_only)
-    return await asyncio.to_thread(
-        _build_status,
-        stable_only=stable_only,
-        include_prerelease=not stable_only,
-    )
+    return _desktop_shell_status()
 
 
 @router.post("/check")
@@ -333,7 +322,7 @@ async def _upgrade_worker(
     )
 
 
-@router.post("/upgrade", summary="Upgrade Octop")
+@router.post("/upgrade", summary="Online upgrade disabled in local builds")
 async def trigger_upgrade(
     request: Request,
     body: UpgradeBody = Body(default_factory=UpgradeBody),
@@ -400,9 +389,7 @@ def _is_desktop_process() -> bool:
 
 
 def _reject_shell_updates() -> None:
-    """Reject self-update requests when the Electron shell owns this process."""
-    if desktop_shell_enabled():
-        raise OctopError(ErrorCode.FORBIDDEN, _SHELL_UPDATE_FORBIDDEN)
+    raise OctopError(ErrorCode.FORBIDDEN, "小筑内部测试版未开放在线升级")
 
 
 def _desktop_shell_status() -> dict[str, Any]:
@@ -416,8 +403,8 @@ def _desktop_shell_status() -> dict[str, Any]:
         "has_update": False,
         "is_editable": get_editable_path() is not None,
         "service_mode": detect_service_mode(),
-        "desktop": True,
-        "updates_managed_by_shell": True,
+        "desktop": desktop_shell_enabled(),
+        "updates_managed_by_shell": False,
         "error": None,
         "error_code": None,
         "source": None,

@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isDesktopShell } from "../utils/desktopBridge";
 import { getWsUrl } from "../api/config";
 import { voiceApi, type ActiveVoice } from "../api/modules/voice";
 import { getAuthToken } from "../api/request";
@@ -287,6 +288,16 @@ export function useVoiceInput(options: VoiceInputOptions) {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const starting = useRef(false);
+  useEffect(
+    () => () => {
+      pendingStopRef.current = true;
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      recorder?.stream.getTracks().forEach((track) => track.stop());
+    },
+    [],
+  );
   const chunksRef = useRef<Blob[]>([]);
   const captureRef = useRef<RealtimeCapture | null>(null);
   // A press-and-hold release can land while `startRealtime` is still awaiting
@@ -392,7 +403,7 @@ export function useVoiceInput(options: VoiceInputOptions) {
       return;
     }
     await new Promise<void>((resolve) => {
-      recorder.onstop = () => resolve();
+      recorder.addEventListener("stop", () => resolve(), { once: true });
       recorder.stop();
     });
     mediaRecorderRef.current = null;
@@ -410,7 +421,7 @@ export function useVoiceInput(options: VoiceInputOptions) {
       // SpeechRecognition cannot consume a recorded blob. If STT is still
       // "browser", ask the user to configure a server provider (or use the
       // click-to-talk browser path from a cold start).
-      if (active.stt === "browser") {
+      if (!isDesktopShell() && active.stt === "browser") {
         antMessage.error(t("voice.sttProviderRequired"));
         return;
       }
@@ -421,7 +432,17 @@ export function useVoiceInput(options: VoiceInputOptions) {
       else antMessage.info(t("voice.sttEmpty"));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
-      if (msg.includes("VOICE_BROWSER_ONLY") || msg.includes("422")) {
+      if (
+        isDesktopShell() &&
+        !active.stt_realtime &&
+        active.stt === "browser"
+      ) {
+        antMessage.error(
+          msg.includes("3 分钟")
+            ? "请将每段语音控制在 3 分钟内"
+            : "本地语音识别失败，请检查中文语音组件或重新录音",
+        );
+      } else if (msg.includes("VOICE_BROWSER_ONLY") || msg.includes("422")) {
         antMessage.error(t("voice.sttProviderRequired"));
       } else {
         antMessage.error(t("voice.sttFailed"));
@@ -429,7 +450,7 @@ export function useVoiceInput(options: VoiceInputOptions) {
     } finally {
       setTranscribing(false);
     }
-  }, [t, language, stopRealtime]);
+  }, [t, language, stopRealtime, active]);
 
   const startRecording = useCallback(async () => {
     // Read cached config synchronously to stay in the user-gesture stack.
@@ -449,7 +470,11 @@ export function useVoiceInput(options: VoiceInputOptions) {
       return;
     }
 
-    if ((active?.stt ?? "browser") === "browser" && browserSttAvailable()) {
+    if (
+      !isDesktopShell() &&
+      (active?.stt ?? "browser") === "browser" &&
+      browserSttAvailable()
+    ) {
       // Browser STT: use the native SpeechRecognition API directly.
       setTranscribing(true);
       try {
@@ -475,8 +500,15 @@ export function useVoiceInput(options: VoiceInputOptions) {
       return;
     }
 
+    if (starting.current) return;
+    starting.current = true;
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (pendingStopRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const mimeType = pickRecorderMimeType();
       const recorder = mimeType
         ? new MediaRecorder(stream, { mimeType })
@@ -486,13 +518,20 @@ export function useVoiceInput(options: VoiceInputOptions) {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop());
+        recorder.stream.getTracks().forEach((track) => track.stop());
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
       setRecording(true);
-    } catch {
-      antMessage.error(t("voice.micDenied"));
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      antMessage.error(
+        error instanceof DOMException && error.name === "NotFoundError"
+          ? "未找到麦克风，请连接录音设备"
+          : t("voice.micDenied"),
+      );
+    } finally {
+      starting.current = false;
     }
   }, [t, language, startRealtime, stopRealtime]);
 

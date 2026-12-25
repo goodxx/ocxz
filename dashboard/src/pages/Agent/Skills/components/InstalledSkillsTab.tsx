@@ -1,3 +1,4 @@
+import { priority } from "../../industry";
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { Checkbox, Form, Segmented, Tooltip } from "antd";
 import {
@@ -102,6 +103,10 @@ export default function InstalledSkillsTab({
         )
         .slice()
         .sort((a, b) => {
+          const order =
+            priority(a.slug, a.name, a.description) -
+            priority(b.slug, b.name, b.description);
+          if (order) return order;
           if (a.enabled && !b.enabled) return -1;
           if (!a.enabled && b.enabled) return 1;
           return a.slug.localeCompare(b.slug);

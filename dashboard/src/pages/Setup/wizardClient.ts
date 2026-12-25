@@ -47,23 +47,9 @@ const DRAFT_KEY = "octop:wizard-draft";
 const STEP_KEY = "octop:wizard-step";
 
 export const STEP_PASSWORD = 0;
-export const STEP_DATABASE = 1;
 export const STEP_ADMIN = 2;
 export const STEP_MODEL = 3;
 export const STEP_FINISH = 4;
-
-export interface DatabaseSetupBody {
-  driver: "sqlite" | "postgresql" | string;
-  sqlite_path?: string;
-  host?: string;
-  port?: number;
-  database?: string;
-  user?: string;
-  password?: string;
-  url?: string;
-  /** PostgreSQL only: bind a database that already has users. */
-  adopt_existing?: boolean;
-}
 
 export const wizardSession = {
   saveToken(token: string): void {
@@ -125,26 +111,6 @@ export const wizardApi = {
     request<VerifyResponse>("/setup/begin", {
       method: "POST",
     }),
-
-  testDatabase: (body: DatabaseSetupBody) =>
-    request<{ ok: boolean; driver: string; user_count: number }>(
-      "/setup/test-database",
-      {
-        method: "POST",
-        body: JSON.stringify(body),
-        headers: bearer(wizardSession.loadToken() ?? ""),
-      },
-    ),
-
-  applyDatabase: (body: DatabaseSetupBody) =>
-    request<{ ok: boolean; driver: string; adopted: boolean }>(
-      "/setup/database",
-      {
-        method: "POST",
-        body: JSON.stringify(body),
-        headers: bearer(wizardSession.loadToken() ?? ""),
-      },
-    ),
 
   verifyPassword: (password: string) =>
     request<VerifyResponse>("/setup/verify-password", {

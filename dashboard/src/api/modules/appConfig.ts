@@ -1,16 +1,5 @@
 import { request } from "../request";
 
-export interface DatabaseConfigInput {
-  driver: "sqlite" | "postgresql";
-  sqlite_path: string;
-  host: string;
-  port: number;
-  database: string;
-  user: string;
-  password?: string | null;
-  url?: string | null;
-}
-
 export interface TlsConfigInput {
   enabled: boolean;
   mode: string;
@@ -37,7 +26,7 @@ export interface AppConfigInput {
   enable_api_docs: boolean;
   require_setup_password: boolean;
   max_upload_mb: number;
-  database: DatabaseConfigInput;
+
   tls: TlsConfigInput;
 }
 
@@ -47,7 +36,7 @@ export interface AppConfigView {
   valid: boolean;
   error: string | null;
   config: AppConfigInput | null;
-  has_database_password: boolean;
+
   overrides: string[];
   service_mode: string | null;
   restart_available: boolean;

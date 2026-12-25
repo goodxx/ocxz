@@ -171,7 +171,7 @@ export function resolveActiveThemeRoot(opts: {
     return {
       ok: false,
       themeId,
-      error: `theme requires Octop >= ${minOctopVersion} (current: ${opts.currentVersion})`,
+      error: `theme requires 小筑 >= ${minOctopVersion} (current: ${opts.currentVersion})`,
     };
   }
 
@@ -218,7 +218,7 @@ export function renderThemeErrorHtml(themeId: string, reason: string, configPath
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Octop Theme Error</title>
+  <title>小筑 Theme Error</title>
   <style>
     body { margin: 0; padding: 32px 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; }
     .card { max-width: 680px; margin: 48px auto; padding: 28px 32px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
