@@ -22,8 +22,8 @@ export default function BrandLoading({ label, viewport }: BrandLoadingProps) {
   const { mode } = useTheme();
   const logoSrc =
     mode === "dark"
-      ? publicUrl("logo_horizontal_white.png")
-      : publicUrl("logo_horizontal_dark.png");
+      ? publicUrl("logo_horizontal_dark.png")
+      : publicUrl("logo_horizontal_white.png");
 
   return (
     <div

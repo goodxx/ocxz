@@ -883,6 +883,8 @@ class ExpertCatalog:
                 ex_id = str(data.get("id") or entry.name)
                 if ex_id == "parenting-companion":
                     continue
+                if ex_id == "general-assistant":
+                    data["label"] = {"zh": "小筑", "en": "Xiaozhu"}
                 prompt_files = [str(f) for f in (data.get("prompt_files") or [])]
                 seed_paths = discover_seed_paths(entry)
                 summary = ExpertSummary(

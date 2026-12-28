@@ -5,8 +5,8 @@ import {
 } from "react";
 import cx from "classnames";
 import { Tooltip } from "antd";
-import { useTranslation } from "react-i18next";
-import ExpertAgentAvatar from "./ExpertAgentAvatar";
+
+
 import { useChatAgentProfile } from "../ChatAgentProfileContext";
 import styles from "../index.module.less";
 
@@ -56,31 +56,19 @@ interface ExpertMessageAvatarProps {
 }
 
 export function ExpertMessageAvatar({
-  name,
-  color,
-  iconName,
-  iconUrl,
-  tooltip,
   profileAgentId,
-  managedRunner,
-  shared,
-  owned,
-  ownerName,
 }: ExpertMessageAvatarProps) {
-  const { t } = useTranslation();
   const profile = useChatAgentProfile();
-  const label = (tooltip ?? name)?.trim() || "";
+  const label = "小筑";
   const canOpen = Boolean(profile?.canOpen);
   const avatar = (
-    <ExpertAgentAvatar
-      iconName={iconName}
-      iconUrl={iconUrl}
-      color={color}
-      size={MESSAGE_AVATAR_SIZE}
-      managedRunner={managedRunner}
-      shared={shared}
-      owned={owned}
-      ownerName={ownerName}
+    <img
+      src={`${import.meta.env.BASE_URL}xz-avatar.png`}
+      alt={label}
+      width={MESSAGE_AVATAR_SIZE}
+      height={MESSAGE_AVATAR_SIZE}
+      style={{ display: "block", borderRadius: "50%" }}
+      draggable={false}
     />
   );
 
@@ -89,14 +77,7 @@ export function ExpertMessageAvatar({
       type="button"
       className={styles.msgSenderBtn}
       onClick={() => profile?.openAgentProfile(profileAgentId ?? undefined)}
-      aria-label={
-        label ||
-        t(
-          profile?.isTeam
-            ? "chat.agentProfile.openTeam"
-            : "chat.agentProfile.open",
-        )
-      }
+      aria-label={label}
     >
       {avatar}
     </button>
@@ -108,7 +89,7 @@ export function ExpertMessageAvatar({
     </div>
   );
 
-  if (!label) return node;
+
   return (
     <Tooltip title={label} mouseEnterDelay={0.35}>
       {node}

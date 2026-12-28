@@ -313,6 +313,7 @@ export function pathPermissionKeys(pathname: string): PermissionKeys | null {
   }
   if (pathname === "/lawyers") return PERM.knowledgeBases;
   if (
+    pathname === "/library" ||
     pathname === "/knowledge-bases" ||
     pathname.startsWith("/knowledge-bases/")
   ) {

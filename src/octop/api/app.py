@@ -383,6 +383,7 @@ def build_app(server: OctopServer) -> FastAPI:
             _RouterMount(connectors.router, "/api", ["connectors"]),
             _RouterMount(bridge.router, "/api", ["bridge"]),
             _RouterMount(lawyer_redact.router, "/api", ["lawyers"]),
+            _RouterMount(lawyers.preview_router, "", ["local-preview"]),
             _RouterMount(lawyers.router, "/api", ["lawyers"]),
             _RouterMount(knowledge_bases.router, "/api", ["knowledge"]),
             _RouterMount(internal_mcp.router, "/api", ["internal-mcp"]),

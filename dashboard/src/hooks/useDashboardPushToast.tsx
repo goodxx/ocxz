@@ -1,12 +1,10 @@
 import { App } from "antd";
-import { Bell } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { buildDashboardNotifyWsUrl } from "../api/modules/wsNotifications";
 import { getAuthToken } from "../api/request";
 import { useAgent, type OctopAgent } from "../context/AgentContext";
-import { ExpertIcon } from "../pages/Experts/components/iconForName";
 import {
   ManagedAvatarMark,
   managedRunnerId,
@@ -50,7 +48,7 @@ function browserStorage(): Storage | null {
 }
 
 function notificationIcon(): string {
-  return new URL(publicUrl("pwa-192.png"), window.location.href).href;
+  return new URL(publicUrl("xz-avatar.png"), window.location.href).href;
 }
 
 function pushChatPath(parsed: DashboardPushEvent): string {
@@ -70,21 +68,17 @@ function systemNotifyOptions(
 }
 
 function PushToastIcon({ agent }: { agent?: OctopAgent }) {
-  const icon =
-    agent?.icon_url || agent?.icon_name ? (
-      <ExpertIcon
-        iconUrl={agent.icon_url}
-        iconName={agent.icon_name}
-        size={16}
-      />
-    ) : (
-      <Bell size={16} />
-    );
   return (
     <span className={styles.icon}>
       <SharedAvatarMark {...incomingShareProps(agent)}>
         <ManagedAvatarMark runner={managedRunnerId(agent)}>
-          {icon}
+          <img
+            src={notificationIcon()}
+            alt="小筑"
+            width={24}
+            height={24}
+            style={{ display: "block", borderRadius: "50%" }}
+          />
         </ManagedAvatarMark>
       </SharedAvatarMark>
     </span>

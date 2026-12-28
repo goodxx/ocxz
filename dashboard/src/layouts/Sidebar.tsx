@@ -536,8 +536,8 @@ export default function Sidebar({
   // caption row, so the logo starts at the top of the rail.
   const reserveTrafficLightBand = desktopChrome === "mac";
   const wordmarkSrc = isDark
-    ? publicUrl("logo_horizontal_white.png")
-    : publicUrl("logo_horizontal_dark.png");
+    ? publicUrl("logo_horizontal_dark.png")
+    : publicUrl("logo_horizontal_white.png");
 
   const selectMinimalPane = useCallback(
     (pane: MinimalNavPane, opts?: { expand?: boolean }) => {
@@ -579,11 +579,13 @@ export default function Sidebar({
   const brandInner = (
     <>
       <img
-        src={isRailCollapsed ? publicUrl("logo_mark.svg") : wordmarkSrc}
+        src={isRailCollapsed ? publicUrl("xz-avatar.png") : wordmarkSrc}
         alt="小筑"
         className={isRailCollapsed ? styles.brandMarkCollapsed : undefined}
+        decoding="async"
         style={{
-          height: isRailCollapsed ? 26 : isMobile ? 38 : 36,
+          height: isRailCollapsed ? 26 : isMobile ? 44 : 42,
+          borderRadius: 6,
           width: "auto",
           maxWidth: isRailCollapsed ? 36 : isMobile ? 190 : 160,
           objectFit: "contain",
@@ -694,12 +696,6 @@ export default function Sidebar({
       >
         {[
           {
-            title: "律师工作台",
-            path: "/lawyers",
-            icon: BriefcaseBusiness,
-            show: navAllowed(user, "lawyers"),
-          },
-          {
             title: "新建对话",
             path: "/chat",
             icon: NewIcon,
@@ -709,8 +705,14 @@ export default function Sidebar({
               location.pathname.split("/").filter(Boolean).length < 3,
           },
           {
+            title: "律师工作台",
+            path: "/lawyers",
+            icon: BriefcaseBusiness,
+            show: navAllowed(user, "lawyers"),
+          },
+          {
             title: "资料库",
-            path: "/knowledge-bases",
+            path: "/library",
             icon: LibraryIcon,
             show: navAllowed(user, "knowledge-bases"),
           },

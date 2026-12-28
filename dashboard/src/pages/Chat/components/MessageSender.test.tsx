@@ -36,7 +36,7 @@ describe("MessageSender", () => {
     );
   });
 
-  it("shows the expert name as a tooltip target and opens the profile", () => {
+  it("shows the branded avatar and tooltip and opens the profile", async () => {
     const onOpen = vi.fn();
     render(
       <ChatAgentProfileProvider canOpen onOpen={onOpen}>
@@ -48,13 +48,16 @@ describe("MessageSender", () => {
       </ChatAgentProfileProvider>,
     );
 
-    const btn = screen.getByRole("button", { name: "数据分析师" });
+    const btn = screen.getByRole("button", { name: "小筑" });
+    expect(btn.querySelector("img")?.src).toContain("xz-avatar.png");
+    fireEvent.mouseEnter(btn);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("小筑");
     fireEvent.click(btn);
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledWith(undefined);
   });
 
-  it("opens the member profile id and shows a host tooltip", () => {
+  it("opens the member profile id and keeps the branded label", () => {
     const onOpen = vi.fn();
     render(
       <ChatAgentProfileProvider canOpen onOpen={onOpen} isTeam>
@@ -67,7 +70,7 @@ describe("MessageSender", () => {
       </ChatAgentProfileProvider>,
     );
 
-    const btn = screen.getByRole("button", { name: "[心脏团队] 主持人" });
+    const btn = screen.getByRole("button", { name: "小筑" });
     fireEvent.click(btn);
     expect(onOpen).toHaveBeenCalledWith("doctor");
   });

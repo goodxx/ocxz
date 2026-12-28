@@ -550,8 +550,8 @@ export default function LoginPage() {
     <img
       src={
         isDark
-          ? publicUrl("logo_horizontal_white.png")
-          : publicUrl("logo_horizontal_dark.png")
+          ? publicUrl("logo_horizontal_dark.png")
+          : publicUrl("logo_horizontal_white.png")
       }
       alt="小筑"
       style={{

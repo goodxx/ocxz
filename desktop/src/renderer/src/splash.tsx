@@ -26,13 +26,13 @@ function Splash() {
       <div className={styles.stack}>
         <img
           className={`${styles.logo} ${styles.logoLight}`}
-          src={logoDarkUrl}
+          src={logoWhiteUrl}
           alt="小筑"
           height={72}
         />
         <img
           className={`${styles.logo} ${styles.logoDark}`}
-          src={logoWhiteUrl}
+          src={logoDarkUrl}
           alt="小筑"
           height={72}
         />

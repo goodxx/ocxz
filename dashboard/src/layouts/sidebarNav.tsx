@@ -359,7 +359,7 @@ export function buildNavSections(
   if (navAllowed(user, "knowledge-bases")) {
     settingsItems.push({
       key: "knowledge-bases",
-      path: "/knowledge-bases",
+      path: "/library",
       icon: <ChartNetwork size={iconSize} strokeWidth={iconStroke} />,
       labelKey: "nav.knowledgeBases",
     });

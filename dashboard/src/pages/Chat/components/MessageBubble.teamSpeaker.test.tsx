@@ -44,7 +44,7 @@ vi.mock("../../../context/AgentContext", () => ({
       },
       {
         agent_id: "doctor",
-        name: "小通 · 通用助手",
+        name: "小筑",
         icon_name: "sparkles",
       },
     ],
@@ -74,10 +74,10 @@ describe("MessageBubble team speaker chrome", () => {
     );
 
     expect(screen.getByText("please rest")).toBeInTheDocument();
-    expect(screen.queryByText("小通 · 通用助手")).not.toBeInTheDocument();
+    expect(screen.queryByText("小筑")).not.toBeInTheDocument();
   });
 
-  it("labels the host avatar as team host and opens a member profile", () => {
+  it("brands the host avatar and opens a member profile", () => {
     const onOpen = vi.fn();
     const { rerender } = render(
       <ChatAgentProfileProvider canOpen onOpen={onOpen} isTeam>
@@ -90,7 +90,7 @@ describe("MessageBubble team speaker chrome", () => {
       </ChatAgentProfileProvider>,
     );
     expect(
-      screen.getByRole("button", { name: "[主持团队] 主持人" }),
+      screen.getByRole("button", { name: "小筑" }),
     ).toBeInTheDocument();
 
     rerender(
@@ -103,7 +103,7 @@ describe("MessageBubble team speaker chrome", () => {
         />
       </ChatAgentProfileProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "小通 · 通用助手" }));
+    fireEvent.click(screen.getByRole("button", { name: "小筑" }));
     expect(onOpen).toHaveBeenCalledWith("doctor");
   });
 });

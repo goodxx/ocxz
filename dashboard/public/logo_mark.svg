@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect rx="18" width="100" height="100" fill="#176D60"/><text x="50" y="66" text-anchor="middle" font-family="Microsoft YaHei,sans-serif" font-size="45" font-weight="700" fill="white">小筑</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254" fill="none">
+<g clip-path="url(#clip0_9_2)">
+<path d="M439 198H813V233C779.667 233 763 249.333 763 282L760 340H729V942C729 967.333 748 980 786 980V1014H468V980C505.333 980 524 967.333 524 942V340H492L489 282C489 249.333 472.333 233 439 233V198ZM562 340V942H584V340H562ZM613 340V942H636V340H613ZM665 340V942H687V340H665Z" fill-rule="evenodd" clip-rule="evenodd" fill="#01442B"/>
+<path d="M491 426C457.667 432 431 453 411 489L286 735L471 598L491 426ZM277 756L469 616L457 712L215 890L277 756ZM207 910L456 725L435 861C421 987.667 330.333 1034.33 163 1001L207 910Z" fill="#019459"/>
+<path d="M762 426C796.667 432 824 453 844 489L967 735L782 598L762 426ZM976 756L784 616L796 712L1038 890L976 756ZM1046 910L797 725L818 861C832 987.667 923 1034.33 1091 1001L1046 910Z" fill="#019459"/>
+</g>
+<defs>
+<clipPath id="clip0_9_2">
+<rect width="1254" height="1254" fill="white"/>
+</clipPath>
+</defs>
+</svg>
